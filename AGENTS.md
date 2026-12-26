@@ -1,4 +1,4 @@
-# CLAUDE.md - Quick Context
+# AGENTS.md - Quick Context
 
 Contact center calculator (React/TS/Vite) with Erlang B/C/A math. Browser-only (sql.js + IndexedDB). App lives in `odetoerlang/`.
 

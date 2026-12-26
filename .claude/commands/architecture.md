@@ -37,7 +37,7 @@ OdeToErlangAndBromley/
 ├── docs/                     # Documentation
 │   └── archive/              # Old planning docs
 ├── .claude/                  # AI context & commands
-├── CLAUDE.md                 # Assistant instructions
+├── AGENTS.md                 # Assistant instructions
 ├── GEMINI.md                 # Assistant memories
 └── README.md                 # Project Overview
 ```
