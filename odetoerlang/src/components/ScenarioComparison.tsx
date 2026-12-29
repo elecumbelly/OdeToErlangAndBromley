@@ -18,7 +18,7 @@ const CHART_THEME = {
   text: '#94a3b8',
   tooltipBg: '#0f172a',
   tooltipBorder: '#1e293b',
-  colors: ['#06b6d4', '#a855f7', '#f59e0b', '#22c55e']
+  colors: ['#06b6d4', '#a855f7', '#f59e0b', '#22c55e'] as const
 };
 
 export default function ScenarioComparison() {

@@ -5,7 +5,7 @@ We welcome contributions! Here is how to get started.
 ## 🛠️ Development Setup
 
 1.  **Clone:** `git clone ...`
-2.  **Install:** `pnpm install` (Node 18+, pnpm 10+)
+2.  **Install:** `pnpm install` (Node 22.22.1+ or 24+, pnpm 10+)
 3.  **Dev Server:** `pnpm dev` (http://localhost:5173)
 4.  **Test:** `pnpm test`
 
@@ -32,6 +32,7 @@ We welcome contributions! Here is how to get started.
 
 ### Database
 -   **Schema:** Modify `src/lib/database/schema.sql` and bump `CURRENT_SCHEMA_VERSION` in `initDatabase.ts`.
+-   **Engine:** After updating `sql.js`, copy `node_modules/sql.js/dist/sql-wasm-browser.wasm` to `public/`. If the two don't match, the front page still looks normal, but the advanced planner has no database. The end-to-end tests catch it; the unit tests don't.
 -   **Access:** Use the per-domain modules under `src/lib/database/dataAccess/` (re-exported via `dataAccess.ts`). **Do not** write raw SQL in UI components. Shared helpers (`execToArray`, `getScalar`, `buildUpdateClause`) live in `dataAccess/_shared.ts`.
 
 ## 🧪 Checks

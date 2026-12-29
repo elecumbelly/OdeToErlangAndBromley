@@ -5,6 +5,15 @@ All notable changes to OdeToErlangAndBromley will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+- Refreshed all packages inside their ranges and raised `jsdom` to 29, `glob` (under `workbox-build`) to 14 and the pinned `@tailwindcss/postcss` to 4.3.5. `pnpm audit` went from 79 known vulnerabilities, 2 of them critical, to none.
+
+### Changed
+- `sql.js` 1.14.1 to 1.17.0, with the matching `public/sql-wasm-browser.wasm`.
+- `@fullcalendar/core` is now a declared dependency, so it stays on the same version as its plugins.
+
 ## [0.2.3] - 2026-05-15
 
 ### Added
