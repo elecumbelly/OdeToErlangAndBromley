@@ -5,6 +5,41 @@ All notable changes to OdeToErlangAndBromley will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+- New front page that leads from importing data to a forecast, with a quick staffing estimate below it, and a planning guide ("Guide me").
+- Forecasts are chosen by rolling hold-out tests on the imported history. The screen shows the winning model with WAPE, bias and a range, and the results of the others.
+- After an import, "Backtest and build a forecast" opens the forecast directly.
+- The forecast knows closed weekdays and missing days: it lists open days only, says how many days were filled in and uses only the data after the last gap of more than four weeks.
+- `docs/PRODUCT_PLAN.md`.
+
+### Security
+- Refreshed all packages inside their ranges and raised `jsdom` to 29, `glob` (under `workbox-build`) to 14 and the pinned `@tailwindcss/postcss` to 4.3.5. `pnpm audit` went from 79 known vulnerabilities, 2 of them critical, to none.
+
+### Changed
+- An import without a selected campaign gets a campaign of its own ("Imported Campaign 2" and so on), and rows that are already stored in a campaign aren't stored twice.
+- New look for the header, navigation, dashboard and buttons, with larger touch targets.
+- A new version of the site now takes over once all its open pages have been closed, no longer in the middle of a visit.
+- `sql.js` 1.14.1 to 1.17.0, with the matching `public/sql-wasm-browser.wasm`.
+- `@fullcalendar/core` is now a declared dependency, so it stays on the same version as its plugins.
+
+### Fixed
+- Saved data was lost on every reload, and an exported backup could not be restored: new databases were labelled as version 1 although they already had the version 4 columns.
+- A CSV imported without choosing a campaign was not saved: changes made while a save was running were skipped. A save that failed while the database was being copied also blocked all later ones until the next reload.
+- After an update, tabs of the cached old version failed to load on the first visit.
+- "Use average in calculator" and "Apply to Calculator" passed on a whole day's contacts as one interval if the file held daily totals, which asked for many times the staff needed, and the calculator replaced the average handling time with 240 seconds. They now pass on an average interval, and the handling time stays.
+- Numbers with a thousands separator were cut off: 1,523 was read as 1.
+- Dates with the day first (31/12/2025) and dates followed by a time (2025-01-20T09:00:00Z) were stored as today's date.
+- Rows without a readable date, such as a total at the end of a report, were stored under today's date. They are now left out, with a message.
+- A file whose volume column wasn't recognised failed with "Import error" if an earlier file of the same visit had one. The message now names the missing column.
+- A handling time column such as "Average Handle Time" was also taken for the start of the interval.
+- The learning screen showed service level and occupancy 100 times too high.
+- The Holt-Winters model used the seasonal factors of the wrong days.
+- The dashboard showed service level and occupancy 100 times too high.
+- Yellow text and white text on yellow could not be read in light mode.
+- "Run Comparison", "Add Channel", the export button of the contact records, the results of the Multi-Channel screen in dark mode and the dates in the calendar were invisible.
+
 ## [0.2.3] - 2026-05-15
 
 ### Added

@@ -1,10 +1,12 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import { useCalculatorStore } from '../store/calculatorStore';
 import { NumberInput } from './ui/NumberInput';
-import type { CalculationInputs } from '../types';
+import { CwfLogo } from './ui/CwfLogo';
+import type { CalculationInputs, ErlangVariant } from '../types';
 
 interface SimpleLandingProps {
   onOpenAdvanced: () => void;
+  onOpenForecast?: () => void;
 }
 
 type Preset = {
@@ -17,6 +19,40 @@ type Preset = {
   thresholdSeconds: number;
   shrinkagePercent: number;
   maxOccupancy: number;
+};
+
+type InfoTipProps = {
+  label: string;
+  body: string;
+};
+
+type NumberFieldProps = {
+  label: string;
+  hint: string;
+  tip?: string | undefined;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  onChange: (nextValue: number) => void;
+  error?: string | undefined;
+};
+
+type MetricTileProps = {
+  label: string;
+  value: string;
+  note: string;
+};
+
+type PillProps = {
+  active: boolean;
+  label: string;
+  onClick: () => void;
+};
+
+type StepBadgeProps = {
+  n: number;
+  title: string;
 };
 
 const presets: Preset[] = [
@@ -57,6 +93,27 @@ const presets: Preset[] = [
 
 const intervalOptions = [15, 30, 60];
 
+const queueMethods: Array<{ value: ErlangVariant; label: string; description: string; method: string }> = [
+  {
+    value: 'C',
+    label: 'Customers wait in a queue',
+    description: 'Best for a standard contact queue where customers usually stay until answered.',
+    method: 'Queue model',
+  },
+  {
+    value: 'A',
+    label: 'Customers may abandon',
+    description: 'Use when callers leave after waiting and you know their typical patience.',
+    method: 'Abandonment model',
+  },
+  {
+    value: 'B',
+    label: 'No queue is available',
+    description: 'Use for fixed-capacity services where a blocked contact cannot wait.',
+    method: 'Loss model',
+  },
+];
+
 // Matches store DEFAULT_INPUTS exactly. If the persisted state still matches
 // these defaults, the user has never touched the form and we apply the
 // beginner-friendly "Start here" preset automatically.
@@ -82,7 +139,7 @@ function isPristineDefault(inputs: CalculationInputs): boolean {
   );
 }
 
-function InfoTip({ label, body }: { label: string; body: string }) {
+function InfoTip({ label, body }: InfoTipProps): ReactElement {
   const [open, setOpen] = useState(false);
   const tipId = useId();
   const wrapperRef = useRef<HTMLSpanElement | null>(null);
@@ -145,17 +202,7 @@ function NumberField({
   value,
   onChange,
   error,
-}: {
-  label: string;
-  hint: string;
-  tip?: string | undefined;
-  min: number;
-  max: number;
-  step: number;
-  value: number;
-  onChange: (nextValue: number) => void;
-  error?: string | undefined;
-}) {
+}: NumberFieldProps): ReactElement {
   return (
     <label className="space-y-2">
       <div className="flex items-baseline justify-between gap-3">
@@ -192,11 +239,7 @@ function MetricTile({
   label,
   value,
   note,
-}: {
-  label: string;
-  value: string;
-  note: string;
-}) {
+}: MetricTileProps): ReactElement {
   return (
     <div className="rounded-xl border border-border-subtle bg-bg-base p-4">
       <p className="text-2xs uppercase tracking-[0.2em] text-text-muted">{label}</p>
@@ -210,11 +253,7 @@ function Pill({
   active,
   label,
   onClick,
-}: {
-  active: boolean;
-  label: string;
-  onClick: () => void;
-}) {
+}: PillProps): ReactElement {
   return (
     <button
       onClick={onClick}
@@ -229,7 +268,7 @@ function Pill({
   );
 }
 
-function StepBadge({ n, title }: { n: number; title: string }) {
+function StepBadge({ n, title }: StepBadgeProps): ReactElement {
   return (
     <div className="flex items-center gap-3">
       <span className="flex h-7 w-7 items-center justify-center rounded-full bg-cyan text-xs font-black text-bg-base shadow-glow-cyan">
@@ -240,23 +279,35 @@ function StepBadge({ n, title }: { n: number; title: string }) {
   );
 }
 
-function formatWholeNumber(value: number | null | undefined) {
+function formatWholeNumber(value: number | null | undefined): string {
   return Math.max(0, Math.round(value ?? 0)).toLocaleString();
 }
 
-function formatDecimal(value: number | null | undefined) {
+function formatDecimal(value: number | null | undefined): string {
   return (value ?? 0).toFixed(2);
 }
 
-function formatSeconds(value: number | null | undefined) {
+function formatSeconds(value: number | null | undefined): string {
   const safeValue = Math.max(0, Math.round(value ?? 0));
   return `${safeValue}s`;
+}
+
+function getResultNarrative(canAchieveTarget: boolean | undefined): string {
+  if (canAchieveTarget === undefined) {
+    return 'Calculating staffing from the current inputs…';
+  }
+
+  if (canAchieveTarget) {
+    return 'Target service level is achievable with the calculated staffing.';
+  }
+
+  return 'The engine had to trade off target service and occupancy constraints.';
 }
 
 function fieldError(
   errors: Array<{ field: keyof CalculationInputs; message: string }>,
   field: keyof CalculationInputs
-) {
+): string | undefined {
   return errors.find((error) => error.field === field)?.message;
 }
 
@@ -272,15 +323,17 @@ const tooltips = {
     'Paid time agents are NOT taking contacts — breaks, training, meetings, sick days. Most centres run 25-35%. This is what turns "agents on the phones" into "people on payroll".',
   maxOccupancy:
     'A safety cap. If utilisation goes above this, the model adds more agents to prevent burnout. 85-90% is typical.',
+  averagePatience:
+    'How long customers typically wait before leaving the queue. Only needed when customers can abandon.',
 } as const;
 
-function SimpleLanding({ onOpenAdvanced }: SimpleLandingProps) {
+function SimpleLanding({ onOpenAdvanced, onOpenForecast }: SimpleLandingProps): ReactElement {
   const inputs = useCalculatorStore((state) => state.inputs);
   const results = useCalculatorStore((state) => state.results);
   const validation = useCalculatorStore((state) => state.validation);
   const setInput = useCalculatorStore((state) => state.setInput);
 
-  const applyPreset = (preset: Preset) => {
+  function applyPreset(preset: Preset): void {
     setInput('volume', preset.volume);
     setInput('intervalMinutes', preset.intervalMinutes);
     setInput('aht', preset.aht);
@@ -288,10 +341,9 @@ function SimpleLanding({ onOpenAdvanced }: SimpleLandingProps) {
     setInput('thresholdSeconds', preset.thresholdSeconds);
     setInput('shrinkagePercent', preset.shrinkagePercent);
     setInput('maxOccupancy', preset.maxOccupancy);
-    setInput('model', 'C');
     setInput('solveFor', 'agents');
     setInput('concurrency', 1);
-  };
+  }
 
   const mountedRef = useRef(false);
   useEffect(() => {
@@ -303,7 +355,6 @@ function SimpleLanding({ onOpenAdvanced }: SimpleLandingProps) {
     mountedRef.current = true;
 
     const state = useCalculatorStore.getState();
-    state.setInput('model', 'C');
     state.setInput('solveFor', 'agents');
     state.setInput('concurrency', 1);
     if (isPristineDefault(state.inputs)) {
@@ -312,101 +363,121 @@ function SimpleLanding({ onOpenAdvanced }: SimpleLandingProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const heroBadges = [
-    'Same Erlang engine as Advanced',
-    'Browser-only and private by default',
-    'No login required',
-  ];
-
-  const resultNarrative = results?.canAchieveTarget
-    ? 'Target service level is achievable with the calculated staffing.'
-    : 'The engine had to trade off target service and occupancy constraints.';
+  const resultNarrative = getResultNarrative(results?.canAchieveTarget);
 
   const agentsValue = Math.max(0, Math.round(results?.requiredAgents ?? 0));
   const fteValue = Math.max(0, Math.round(results?.totalFTE ?? 0));
 
   return (
     <div className="space-y-6">
-      <section className="relative overflow-hidden rounded-[28px] border border-border-subtle bg-bg-surface p-6 sm:p-8">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,239,0,0.16),transparent_35%),radial-gradient(circle_at_bottom_left,rgba(230,230,233,0.08),transparent_40%)]" />
-        <div className="relative grid gap-6 lg:grid-cols-[1.25fr_0.75fr]">
-          <div className="space-y-5">
-            <div className="space-y-3">
-              <p className="text-2xs uppercase tracking-[0.26em] text-cyan">Simple Erlang C Calculator</p>
-              <h2 className="max-w-3xl text-3xl font-black tracking-tight text-text-primary sm:text-5xl">
-                The quick staffing page for people who just want the number.
+      <section className="relative overflow-hidden rounded-2xl border border-border-subtle bg-bg-surface">
+        <div className="grid lg:grid-cols-[1.2fr_0.8fr]">
+          <div className="flex flex-col justify-center p-6 sm:p-10 lg:p-12">
+            <div className="border-l-2 border-cyan pl-4">
+              <p className="text-2xs font-semibold uppercase tracking-[0.26em] text-cyan">Forecast &amp; Staffing Planner</p>
+              <h2 className="mt-4 max-w-3xl text-3xl font-black tracking-[-0.035em] text-text-primary sm:text-5xl">
+                Plan staffing from your demand.
               </h2>
-              <p className="max-w-2xl text-sm leading-6 text-text-secondary sm:text-base">
-                Enter volume, handle time, and service target. This page uses the same mathematical model
-                as the main app, but strips the workflow down to the plain calculator pattern people
-                expect from traditional Erlang sites.
+              <p className="mt-4 max-w-2xl text-sm leading-6 text-text-secondary sm:text-base">
+                Test forecasts against your own history, apply the winner to staffing, or calculate a single interval when demand is already known.
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-              {heroBadges.map((badge) => (
-                <span
-                  key={badge}
-                  className="rounded-full border border-border-subtle bg-bg-base/80 px-3 py-1 text-2xs uppercase tracking-[0.18em] text-text-secondary"
-                >
-                  {badge}
-                </span>
-              ))}
-            </div>
+            <p className="mt-5 flex items-center gap-2 text-xs text-text-secondary">
+              <span className="h-2 w-2 rounded-full bg-cyan" aria-hidden="true" />
+              Browser-only. No login. Your data stays local.
+            </p>
 
-            <div className="flex flex-wrap gap-3">
-              {presets.map((preset, index) => (
-                <button
-                  key={preset.label}
-                  onClick={() => applyPreset(preset)}
-                  className="relative rounded-2xl border border-border-subtle bg-bg-base px-4 py-3 text-left transition-colors hover:border-cyan/40 hover:bg-bg-hover"
-                >
-                  {index === 0 && (
-                    <span className="absolute -top-2 left-3 rounded-full bg-cyan px-2 py-0.5 text-2xs font-bold uppercase tracking-[0.16em] text-bg-base shadow-glow-cyan">
-                      Start here
-                    </span>
-                  )}
-                  <p className="text-sm font-semibold text-text-primary">{preset.label}</p>
-                  <p className="mt-1 text-2xs uppercase tracking-[0.16em] text-text-muted">{preset.summary}</p>
-                </button>
-              ))}
-            </div>
+            {onOpenForecast && (
+              <button
+                onClick={onOpenForecast}
+                className="group mt-6 flex min-h-[64px] max-w-xl items-center justify-between gap-5 bg-cyan px-5 py-4 text-left text-bg-base shadow-glow-cyan transition-colors hover:bg-cyan/90"
+              >
+                <span>
+                  <span className="block text-sm font-bold">Import data and build a forecast</span>
+                  <span className="mt-1 block text-xs leading-5 text-bg-base/75">
+                    Upload a CSV or paste from Excel. We’ll check the data and compare suitable forecast methods.
+                  </span>
+                </span>
+                <span className="text-xl transition-transform group-hover:translate-x-1" aria-hidden="true">→</span>
+              </button>
+            )}
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-1">
-            <MetricTile
-              label="Agents"
-              value={formatWholeNumber(results?.requiredAgents)}
-              note={`Needed in each ${inputs.intervalMinutes}-minute period`}
+          <div className="relative flex min-h-[280px] flex-col justify-center overflow-hidden border-t border-border-subtle bg-bg-base p-6 lg:border-l lg:border-t-0">
+            <CwfLogo
+              size={320}
+              className="pointer-events-none absolute -right-14 top-1/2 -translate-y-1/2 opacity-30"
+              role="presentation"
+              aria-label={undefined}
+              aria-hidden="true"
             />
-            <MetricTile
-              label="FTE"
-              value={formatWholeNumber(results?.totalFTE)}
-              note="Approximate headcount including shrinkage"
-            />
-            <MetricTile
-              label="Workload"
-              value={formatDecimal(results?.trafficIntensity)}
-              note="Traffic intensity in erlangs"
-            />
+            <div className="relative">
+              <p className="text-2xs font-semibold uppercase tracking-[0.24em] text-cyan">Required now</p>
+              <div className="mt-2 flex items-end gap-3">
+                <span className="text-7xl font-black leading-none tracking-[-0.08em] text-text-primary tabular-nums">
+                  {results ? formatWholeNumber(results.requiredAgents) : '—'}
+                </span>
+                <span className="pb-2 text-xs font-semibold uppercase tracking-[0.2em] text-text-secondary">Agents</span>
+              </div>
+              <p className="mt-3 max-w-xs text-xs leading-5 text-text-secondary">
+                Needed in each {inputs.intervalMinutes}-minute period to meet the current target.
+              </p>
+              <div className="mt-7 grid grid-cols-2 border-t border-border-subtle pt-4">
+                <div>
+                  <p className="text-2xs uppercase tracking-[0.18em] text-text-muted">FTE</p>
+                  <p className="mt-1 text-2xl font-bold tabular-nums text-text-primary">
+                    {results ? formatWholeNumber(results.totalFTE) : '—'}
+                  </p>
+                </div>
+                <div className="border-l border-border-subtle pl-4">
+                  <p className="text-2xs uppercase tracking-[0.18em] text-text-muted">Workload</p>
+                  <p className="mt-1 text-2xl font-bold tabular-nums text-text-primary">
+                    {results ? formatDecimal(results.trafficIntensity) : '—'}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="border-t border-border-subtle bg-bg-base/60 p-4 sm:px-6">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <p className="text-xs font-semibold text-text-primary">Try an example</p>
+              <p className="hidden text-xs text-text-muted sm:block">Use these as an optional quick starting point.</p>
+            </div>
+            <span className="text-2xs uppercase tracking-[0.18em] text-text-muted">Optional</span>
+          </div>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {presets.map((preset) => (
+              <button
+                key={preset.label}
+                onClick={() => applyPreset(preset)}
+                className="min-h-[56px] border border-border-subtle bg-bg-surface px-3 py-2 text-left transition-colors hover:border-cyan/50 hover:bg-bg-hover"
+              >
+                <span className="block text-xs font-semibold text-text-primary sm:text-sm">{preset.label}</span>
+                <span className="mt-1 hidden text-2xs uppercase tracking-[0.12em] text-text-muted sm:block">{preset.summary}</span>
+              </button>
+            ))}
           </div>
         </div>
       </section>
 
       <section className="grid gap-5 xl:grid-cols-[1.15fr_0.85fr]">
-        <div className="rounded-[28px] border border-border-subtle bg-bg-surface p-5 sm:p-6">
+        <div className="rounded-2xl border border-border-subtle bg-bg-surface p-5 sm:p-6">
           <div className="flex flex-col gap-4 border-b border-border-muted pb-5 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="text-2xs uppercase tracking-[0.2em] text-text-muted">Calculator Inputs</p>
-              <h3 className="mt-2 text-2xl font-bold tracking-tight text-text-primary">Standard Erlang C staffing</h3>
+              <p className="text-2xs uppercase tracking-[0.2em] text-text-muted">Staffing inputs</p>
+              <h3 className="mt-2 text-2xl font-bold tracking-tight text-text-primary">Quick staffing estimate</h3>
               <p className="mt-2 max-w-2xl text-sm text-text-secondary">
-                Simple front page, same core model. Advanced mode keeps scenarios, imports, backups,
-                scheduling, and the other queueing variants.
+                Start with volume and handle time. Choose the queue behaviour only when it matters;
+                targets and availability assumptions have sensible defaults.
               </p>
             </div>
             <button
               onClick={onOpenAdvanced}
-              className="rounded-full bg-cyan px-5 py-3 text-sm font-bold text-bg-base shadow-glow-cyan"
+              className="min-h-[44px] rounded-lg border border-cyan/50 px-5 py-3 text-sm font-bold text-cyan transition-colors hover:bg-cyan hover:text-bg-base"
             >
               Open advanced planner
             </button>
@@ -487,6 +558,48 @@ function SimpleLanding({ onOpenAdvanced }: SimpleLandingProps) {
 
             <div className="space-y-4">
               <StepBadge n={3} title="Who's actually available?" />
+              <details className="overflow-hidden rounded-2xl border border-border-subtle bg-bg-base">
+                <summary className="cursor-pointer px-4 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-text-secondary">
+                  How does this queue behave?
+                </summary>
+                <div className="space-y-3 border-t border-border-muted px-4 py-4">
+                  <p className="text-xs leading-5 text-text-secondary">
+                    Pick the behaviour that best matches reality. The planner uses the appropriate queueing method underneath.
+                  </p>
+                  <div className="grid gap-2">
+                    {queueMethods.map((method) => (
+                      <button
+                        key={method.value}
+                        type="button"
+                        aria-pressed={inputs.model === method.value}
+                        onClick={() => setInput('model', method.value)}
+                        className={`rounded-xl border p-3 text-left transition-colors ${
+                          inputs.model === method.value
+                            ? 'border-cyan bg-cyan/10 shadow-glow-cyan'
+                            : 'border-border-subtle bg-bg-surface hover:border-cyan/40'
+                        }`}
+                      >
+                        <span className="block text-sm font-semibold text-text-primary">{method.label}</span>
+                        <span className="mt-1 block text-xs leading-5 text-text-secondary">{method.description}</span>
+                        <span className="mt-2 block text-2xs uppercase tracking-[0.15em] text-text-muted">{method.method}</span>
+                      </button>
+                    ))}
+                  </div>
+                  {inputs.model === 'A' && (
+                    <NumberField
+                      label="Typical customer patience"
+                      hint="Seconds"
+                      tip={tooltips.averagePatience}
+                      min={1}
+                      max={3600}
+                      step={1}
+                      value={inputs.averagePatience}
+                      onChange={(value) => setInput('averagePatience', value)}
+                      error={fieldError(validation.errors, 'averagePatience')}
+                    />
+                  )}
+                </div>
+              </details>
               <details open className="overflow-hidden rounded-2xl border border-border-subtle bg-bg-base">
                 <summary className="cursor-pointer px-4 py-3 text-xs font-semibold uppercase tracking-[0.18em] text-text-secondary">
                   Staffing assumptions
@@ -560,26 +673,30 @@ function SimpleLanding({ onOpenAdvanced }: SimpleLandingProps) {
           </div>
         </div>
 
-        <aside className="rounded-[28px] border border-border-subtle bg-bg-surface p-5 sm:p-6">
-          <div className="rounded-[24px] border border-cyan/30 bg-[linear-gradient(180deg,rgba(255,239,0,0.08),transparent)] p-5">
+        <aside className="rounded-2xl border border-border-subtle bg-bg-surface p-5 sm:p-6 xl:sticky xl:top-24 xl:self-start">
+          <div className="border-t-2 border-cyan bg-bg-base p-5">
             <p className="text-2xs uppercase tracking-[0.2em] text-cyan">Calculated result</p>
-            <p className="mt-3 text-base leading-7 text-text-secondary">
-              You need{' '}
-              <span className="text-2xl font-black tracking-tight text-text-primary">
-                {agentsValue.toLocaleString()} agent{agentsValue === 1 ? '' : 's'}
-              </span>{' '}
-              on the floor — about{' '}
-              <span className="text-2xl font-black tracking-tight text-text-primary">
-                {fteValue.toLocaleString()}{' '}
-                {fteValue === 1 ? 'person' : 'people'} on payroll
-              </span>{' '}
-              to cover breaks and shrinkage.
-            </p>
+            {results ? (
+              <p className="mt-3 text-base leading-7 text-text-secondary">
+                You need{' '}
+                <span className="text-2xl font-black tracking-tight text-text-primary">
+                  {agentsValue.toLocaleString()} agent{agentsValue === 1 ? '' : 's'}
+                </span>{' '}
+                on the floor — about{' '}
+                <span className="text-2xl font-black tracking-tight text-text-primary">
+                  {fteValue.toLocaleString()}{' '}
+                  {fteValue === 1 ? 'person' : 'people'} on payroll
+                </span>{' '}
+                to cover breaks and shrinkage.
+              </p>
+            ) : (
+              <p className="mt-3 text-base leading-7 text-text-secondary">Calculating your staffing requirement…</p>
+            )}
             <p className="mt-3 text-sm text-text-secondary">
               Based on {inputs.volume.toLocaleString()} contacts in {inputs.intervalMinutes} minutes at{' '}
               {inputs.aht.toLocaleString()}s AHT, with {inputs.shrinkagePercent}% shrinkage.
             </p>
-            <p className="mt-4 rounded-2xl border border-border-subtle bg-bg-base/80 px-4 py-3 text-sm text-text-secondary">
+            <p className="mt-4 border-l-2 border-cyan bg-bg-elevated px-4 py-3 text-sm text-text-secondary">
               {resultNarrative}
             </p>
           </div>
@@ -587,17 +704,17 @@ function SimpleLanding({ onOpenAdvanced }: SimpleLandingProps) {
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
             <MetricTile
               label="Service Level"
-              value={`${formatWholeNumber(results?.serviceLevel)}%`}
+              value={results ? `${formatWholeNumber(results.serviceLevel)}%` : '—'}
               note={`Target: ${inputs.targetSLPercent}% in ${inputs.thresholdSeconds}s`}
             />
             <MetricTile
               label="Occupancy"
-              value={`${formatWholeNumber(results?.occupancy)}%`}
+              value={results ? `${formatWholeNumber(results.occupancy)}%` : '—'}
               note={`Cap set to ${inputs.maxOccupancy}%`}
             />
             <MetricTile
               label="ASA"
-              value={formatSeconds(results?.asa)}
+              value={results ? formatSeconds(results.asa) : '—'}
               note="Average speed of answer"
             />
             <MetricTile
@@ -607,14 +724,6 @@ function SimpleLanding({ onOpenAdvanced }: SimpleLandingProps) {
             />
           </div>
 
-          <div className="mt-5 rounded-2xl border border-border-subtle bg-bg-base p-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-text-secondary">Why keep it simple</p>
-            <ul className="mt-3 space-y-3 text-sm text-text-secondary">
-              <li>Uses the app&apos;s existing Erlang math, not a separate approximation.</li>
-              <li>Lets people land, test a scenario, and get a staffing answer immediately.</li>
-              <li>Advanced mode is still there when they need scenarios, imports, and exports.</li>
-            </ul>
-          </div>
         </aside>
       </section>
     </div>

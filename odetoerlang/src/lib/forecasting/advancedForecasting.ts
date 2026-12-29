@@ -35,6 +35,35 @@ export interface ForecastResult {
   parameters: Record<string, number>;
 }
 
+/**
+ * The small, interpretable model pool used by the product's automatic
+ * selection. These are deliberately dependable baselines for operational
+ * volume data; a model only becomes "recommended" after it has predicted
+ * held-out history.
+ */
+export type ForecastMethodId =
+  | 'seasonal-naive'
+  | 'weighted-moving-average'
+  | 'holt'
+  | 'holt-winters'
+  | 'linear-regression';
+
+export interface ForecastBacktest {
+  method: ForecastMethodId;
+  label: string;
+  folds: number;
+  mae: number;
+  wape: number;
+  bias: number;
+}
+
+export interface ForecastSelection {
+  recommended: ForecastMethodId;
+  evaluations: ForecastBacktest[];
+  /** The number of observations needed before the result should be trusted. */
+  minimumHistory: number;
+}
+
 export interface SeasonalDecomposition {
   trend: number[];
   seasonal: number[];
@@ -232,10 +261,9 @@ export function tripleExponentialSmoothing(
   for (let i = seasonLength; i < values.length; i++) {
     const prevLevel = level[level.length - 1]!;
     const prevTrend = trend[trend.length - 1]!;
-    const seasonIdx = i % seasonLength;
-    const prevSeasonal = (seasonal[seasonal.length - seasonLength + seasonIdx] ??
-                          initialSeasonal[seasonIdx]!) ||
-                         initialSeasonal[seasonIdx]!;
+    // seasonal[i] belongs to observation i, so the same position one season ago
+    // is seasonal[i - seasonLength].
+    const prevSeasonal = seasonal[i - seasonLength] || initialSeasonal[i % seasonLength]!;
 
     let newLevel: number;
     let newSeasonal: number;
@@ -430,8 +458,7 @@ export function forecastWithExponentialSmoothing(
     let forecast = lastLevel + lastTrend * i;
 
     if (method === 'triple' && seasonalIndices.length > 0) {
-      const seasonIdx = (values.length + i - 1) % seasonLength;
-      forecast += seasonalIndices[seasonIdx] ?? 0;
+      forecast += seasonalIndices[(i - 1) % seasonLength] ?? 0;
     }
 
     forecasts.push({
@@ -503,6 +530,237 @@ export function forecastWithRegression(
     accuracy,
     parameters: { slope, intercept, rSquared }
   };
+}
+
+// ============================================================================
+// BACKTESTED MODEL SELECTION
+// ============================================================================
+
+const FORECAST_METHOD_LABELS: Record<ForecastMethodId, string> = {
+  'seasonal-naive': 'Same weekday / interval',
+  'weighted-moving-average': 'Recent weighted average',
+  holt: 'Trend smoothing (Holt)',
+  'holt-winters': 'Trend + seasonality (Holt-Winters)',
+  'linear-regression': 'Linear trend',
+};
+
+/** Predict a horizon without dates so it can be used both in the UI and in backtests. */
+export function forecastValues(
+  values: number[],
+  method: ForecastMethodId,
+  horizon: number,
+  seasonLength: number = 7,
+): number[] {
+  if (values.length === 0 || horizon <= 0) return [];
+
+  const safeHorizon = Math.max(1, Math.floor(horizon));
+  const clamp = (value: number) => Math.max(0, Number.isFinite(value) ? value : 0);
+
+  if (method === 'seasonal-naive') {
+    const history = [...values];
+    const fallback = weightedMovingAverage(values, Math.min(7, values.length)).at(-1) ?? 0;
+    return Array.from({ length: safeHorizon }, () => {
+      const next = history.length >= seasonLength
+        ? history[history.length - seasonLength]!
+        : fallback;
+      history.push(next);
+      return clamp(next);
+    });
+  }
+
+  if (method === 'weighted-moving-average') {
+    const base = weightedMovingAverage(values, Math.min(7, values.length)).at(-1) ?? 0;
+    return Array.from({ length: safeHorizon }, () => clamp(base));
+  }
+
+  if (method === 'linear-regression') {
+    const { slope, intercept } = linearRegression(values.map((_, index) => index), values);
+    return Array.from({ length: safeHorizon }, (_, index) =>
+      clamp(slope * (values.length + index) + intercept)
+    );
+  }
+
+  if (method === 'holt-winters' && values.length >= seasonLength * 2) {
+    const fitted = tripleExponentialSmoothing(values, seasonLength, 0.3, 0.1, 0.1);
+    const level = fitted.level.at(-1) ?? 0;
+    const trend = fitted.trend.at(-1) ?? 0;
+    const seasonal = fitted.seasonal.slice(-seasonLength);
+    return Array.from({ length: safeHorizon }, (_, index) => {
+      return clamp(level + trend * (index + 1) + (seasonal[index % seasonLength] ?? 0));
+    });
+  }
+
+  // Holt is also the safe fallback when there is too little seasonal history.
+  const fitted = doubleExponentialSmoothing(values, 0.3, 0.1);
+  const level = fitted.level.at(-1) ?? 0;
+  const trend = fitted.trend.at(-1) ?? 0;
+  return Array.from({ length: safeHorizon }, (_, index) => clamp(level + trend * (index + 1)));
+}
+
+/**
+ * Compare every candidate on rolling, genuinely unseen portions of the series.
+ * WAPE is resilient to low-volume intervals, while bias exposes systematic
+ * over- or under-forecasting. This must be used for a recommendation instead
+ * of comparing in-sample fit.
+ */
+export function backtestForecastMethods(
+  values: number[],
+  options: {
+    seasonLength?: number;
+    horizon?: number;
+    minimumHistory?: number;
+    maxFolds?: number;
+  } = {},
+): ForecastSelection | null {
+  const seasonLength = Math.max(1, Math.floor(options.seasonLength ?? 7));
+  const horizon = Math.max(1, Math.floor(options.horizon ?? 7));
+  const minimumHistory = Math.max(seasonLength * 2, options.minimumHistory ?? 14);
+  const maxFolds = Math.max(1, Math.floor(options.maxFolds ?? 12));
+  if (values.length < minimumHistory + horizon) return null;
+
+  const methods: ForecastMethodId[] = [
+    'seasonal-naive',
+    'weighted-moving-average',
+    'holt',
+    'linear-regression',
+  ];
+  if (values.length >= seasonLength * 3) methods.push('holt-winters');
+
+  const possibleOrigins: number[] = [];
+  for (let origin = minimumHistory; origin + horizon <= values.length; origin++) {
+    possibleOrigins.push(origin);
+  }
+  const stride = Math.max(1, Math.ceil(possibleOrigins.length / maxFolds));
+  const origins = possibleOrigins.filter((_, index) => index % stride === 0).slice(-maxFolds);
+
+  const evaluations = methods.map((method): ForecastBacktest => {
+    const actual: number[] = [];
+    const predicted: number[] = [];
+    for (const origin of origins) {
+      predicted.push(...forecastValues(values.slice(0, origin), method, horizon, seasonLength));
+      actual.push(...values.slice(origin, origin + horizon));
+    }
+    const totalActual = actual.reduce((sum, value) => sum + Math.abs(value), 0);
+    const totalError = actual.reduce((sum, value, index) => sum + Math.abs(value - (predicted[index] ?? 0)), 0);
+    const signedError = actual.reduce((sum, value, index) => sum + ((predicted[index] ?? 0) - value), 0);
+    return {
+      method,
+      label: FORECAST_METHOD_LABELS[method],
+      folds: origins.length,
+      mae: actual.length === 0 ? 0 : totalError / actual.length,
+      wape: totalActual === 0 ? 0 : (totalError / totalActual) * 100,
+      bias: totalActual === 0 ? 0 : (signedError / totalActual) * 100,
+    };
+  }).sort((a, b) => a.mae - b.mae || Math.abs(a.bias) - Math.abs(b.bias));
+
+  return { recommended: evaluations[0]!.method, evaluations, minimumHistory };
+}
+
+/** Build a chart-ready forecast from a selected method and calibrated intervals. */
+export function forecastWithSelectedMethod(
+  values: number[],
+  dates: string[],
+  horizonDays: number,
+  method: ForecastMethodId,
+  seasonLength: number = 7,
+  backtest?: ForecastBacktest,
+): ForecastResult {
+  const forecastValuesForMethod = forecastValues(values, method, horizonDays, seasonLength);
+  const recentStdDev = calculateStats(values.slice(-Math.max(14, seasonLength * 2))).stdDev;
+  // Backtest MAE makes the uncertainty range reflect this series/model, not
+  // merely the historical spread. Keep spread as a fallback for short data.
+  const uncertainty = Math.max(backtest?.mae ?? 0, recentStdDev * 0.35);
+  const lastDate = new Date(`${dates.at(-1)}T00:00:00`);
+  const forecasts = forecastValuesForMethod.map((value, index) => {
+    const futureDate = new Date(lastDate);
+    futureDate.setDate(futureDate.getDate() + index + 1);
+    const margin = uncertainty * 1.96 * Math.sqrt(index + 1);
+    return {
+      date: toLocalDateString(futureDate),
+      value: Math.round(value),
+      lower: Math.round(Math.max(0, value - margin)),
+      upper: Math.round(value + margin),
+    };
+  });
+
+  return {
+    method: FORECAST_METHOD_LABELS[method],
+    forecasts,
+    parameters: { seasonLength, horizonDays, wape: backtest?.wape ?? 0, bias: backtest?.bias ?? 0 },
+  };
+}
+
+/** Two weeks to train on and one to test on. */
+const MINIMUM_DAYS = 21;
+
+/** Filled in, a longer gap would make the tests compare made-up days with each other. */
+const LONGEST_GAP_DAYS = 28;
+
+function weekdayOf(date: string): number {
+  return new Date(`${date}T00:00:00`).getDay();
+}
+
+function addDays(date: string, days: number): string {
+  const result = new Date(`${date}T00:00:00`);
+  result.setDate(result.getDate() + days);
+  return toLocalDateString(result);
+}
+
+/**
+ * Forecast daily totals by calendar day. `dates` are in order and hold only the
+ * days with data: the season is one week of open days, open days without data are
+ * filled in, and closed weekdays get no forecast. Days before the last long gap are
+ * left out; `startDate` is the first one used. Null if there is too little history.
+ */
+export function planDailyForecast(
+  allDates: string[],
+  allValues: number[],
+  horizonDays: number,
+): { selection: ForecastSelection; forecast: ForecastResult; filledDays: number; startDate: string } | null {
+  let first = 0;
+  allDates.forEach((date, index) => {
+    if (index > 0 && date > addDays(allDates[index - 1]!, LONGEST_GAP_DAYS)) first = index;
+  });
+  const dates = allDates.slice(first);
+  const values = allValues.slice(first);
+  if (dates.length < MINIMUM_DAYS) return null;
+
+  // Open means at least half as many days of data as the weekday that has most,
+  // so a single Saturday doesn't count and a few bank holidays do no harm.
+  const daysOfData = new Array<number>(7).fill(0);
+  for (const date of dates) daysOfData[weekdayOf(date)]!++;
+  const most = Math.max(...daysOfData);
+  const isOpen = (date: string) => daysOfData[weekdayOf(date)]! * 2 >= most;
+  const seasonLength = daysOfData.filter(days => days * 2 >= most).length;
+
+  const recorded = new Map(dates.map((date, index) => [date, values[index]!]));
+  const lastDate = dates.at(-1)!;
+  const series: number[] = [];
+  let filledDays = 0;
+  for (let date = dates.find(isOpen)!; date <= lastDate; date = addDays(date, 1)) {
+    if (!isOpen(date)) continue;
+    const value = recorded.get(date);
+    if (value === undefined) filledDays++;
+    // The same weekday one week earlier stands in for a missing day.
+    series.push(value ?? series.at(-seasonLength) ?? series.at(-1)!);
+  }
+
+  const selection = backtestForecastMethods(series, { seasonLength, horizon: 7 });
+  if (!selection) return null;
+
+  const openDays = Array.from({ length: horizonDays }, (_, index) => addDays(lastDate, index + 1))
+    .filter(isOpen);
+  const forecast = forecastWithSelectedMethod(
+    series,
+    dates,
+    openDays.length,
+    selection.recommended,
+    seasonLength,
+    selection.evaluations[0],
+  );
+  forecast.forecasts = forecast.forecasts.map((point, index) => ({ ...point, date: openDays[index]! }));
+
+  return { selection, forecast, filledDays, startDate: dates[0]! };
 }
 
 // ============================================================================

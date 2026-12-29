@@ -1,6 +1,6 @@
 # OdeToErlangAndBromley: The Unified WFM Platform
 
-A comprehensive, professional-grade browser-based platform for contact centre capacity planning and scheduling. Built with React 18, SQLite-wasm, and the rigorous queuing theory of **A.K. Erlang**.
+A comprehensive browser-based platform for contact centre capacity planning and scheduling. Built with React 19, SQLite-wasm, and the rigorous queuing theory of **A.K. Erlang**.
 
 ## 🚀 Key Features
 
@@ -8,7 +8,7 @@ A comprehensive, professional-grade browser-based platform for contact centre ca
 - **🧮 Advanced Math Engine** - Mathematically correct Erlang B, C, and A models.
 - **🔄 Solve For Mode** - Inverse Erlang calculations (Fixed Headcount → Achieved Service Level).
 - **📈 Historical Analysis** - Pattern detection and volume forecasting (Linear, Moving Avg, Smoothing).
-- **⏰ Automated Scheduling** - AI-driven roster generation from staff availability and skill sets.
+- **⏰ Automated Scheduling** - Algorithmic roster generation from staff availability and skill sets.
 - **📱 Mobile Manager Mode** - Fully responsive UI with sticky KPI tracking for on-the-go planning.
 - **📥 Universal Ingest** - Smart CSV column mapping for any ACD report format.
 - **📂 Local-First Architecture** - Full 31-table SQLite database running in your browser via `sql.js`.
@@ -16,11 +16,11 @@ A comprehensive, professional-grade browser-based platform for contact centre ca
 
 ## 🏗️ Tech Stack
 
-- **UI:** React 18 + Tailwind CSS + Recharts
+- **UI:** React 19 + Tailwind CSS + Recharts
 - **State:** Zustand (State Management)
 - **Database:** `sql.js` (SQLite WASM) + `idb` (IndexedDB Persistence)
 - **Engine:** Pure TypeScript implementation of Erlang A/B/C and Scheduling Algorithms
-- **Test:** Vitest (569 unit/integration tests)
+- **Test:** Vitest unit and integration coverage, plus Playwright end-to-end flows
 
 ## ⚡ Performance Optimizations
 
@@ -32,9 +32,9 @@ A comprehensive, professional-grade browser-based platform for contact centre ca
 ## 🛠️ Recent Changes (v0.2.3)
 
 - **Command Centre:** Added a new landing page dashboard.
-- **Unified Navigation:** Added visual icons and compact headers for mobile use.
+- **Unified Navigation:** Added short codes and compact headers for mobile use.
 - **Apply Forecast:** Added "One-Click" bridge from Historical Forecasts to the Calculator.
-- **Reporting:** Added professional "Download Report" (PDF) with custom print styles.
+- **Reporting:** Added "Print report" with custom print styles; the browser saves it as PDF.
 - **Demo Data:** Added "Load Demo Team" to quickly populate empty databases.
 
 ## 🧪 Testing

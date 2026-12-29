@@ -13,9 +13,9 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantStyles: Record<ButtonVariant, string> = {
   primary: [
-    'bg-cyan/10 text-cyan border border-cyan/30',
-    'hover:bg-cyan/20 hover:border-cyan/50 hover:shadow-glow-cyan',
-    'active:bg-cyan/30',
+    'bg-cyan text-bg-base border border-cyan',
+    'hover:bg-cyan/90 hover:shadow-glow-cyan',
+    'active:bg-cyan-dim',
     'focus-visible:ring-cyan/50',
   ].join(' '),
   secondary: [
@@ -56,7 +56,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       <button
         ref={ref}
         className={cn(
-          'inline-flex items-center justify-center font-medium rounded-md',
+          'inline-flex min-h-[44px] items-center justify-center font-medium rounded-md',
           'transition-all duration-fast',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-bg-base',
           'active:scale-[0.98]',

@@ -7,6 +7,7 @@ import ThemeToggle from './components/ui/ThemeToggle';
 import { CwfLogo } from './components/ui/CwfLogo';
 import MathModelSettings from './components/MathModelSettings';
 import SimpleLanding from './components/SimpleLanding';
+import PlanningGuide from './components/PlanningGuide';
 import { ErrorBoundary } from './components/ui/ErrorBoundary';
 import { useCalculatorStore } from './store/calculatorStore';
 import { CommandPalette, type CommandEntry } from './components/CommandPalette';
@@ -33,8 +34,8 @@ const Dashboard = lazy(() => import('./components/Dashboard/Dashboard'));
 
 const TAB_DESCRIPTIONS: Record<string, { hub: string; description: string }> = {
   dashboard: { hub: 'Command', description: 'KPI launchpad — at-a-glance metrics and quick actions' },
-  calculator: { hub: 'Calculator', description: 'Primary Erlang B/C/A staffing calculator' },
-  modelcomp: { hub: 'Calculator', description: 'Side-by-side comparison of Erlang B, C, A' },
+  calculator: { hub: 'Calculator', description: 'Staffing planner with queueing-model controls' },
+  modelcomp: { hub: 'Calculator', description: 'Side-by-side queueing-model comparison' },
   capacity: { hub: 'Calculator', description: 'Reverse calc — what SL can I hit with N agents?' },
   multichannel: { hub: 'Calculator', description: 'Voice/chat/email blended staffing with concurrency' },
   historical: { hub: 'Analytics', description: 'Imported volume trends and forecasting' },
@@ -55,39 +56,37 @@ type Tab = 'dashboard' | 'calculator' | 'charts' | 'multichannel' | 'scenarios' 
 type Mode = 'simple' | 'advanced';
 type InitStage = 'idle' | 'loading-wasm' | 'loading-db' | 'seeding' | 'ready' | 'error';
 
-const HUB_GROUPS: Array<{ id: string; name: string; icon: string; tabs: Tab[] }> = [
-  { id: 'command', name: 'Command', icon: '📊', tabs: ['dashboard'] },
-  { id: 'calculator_hub', name: 'Calculator', icon: '🧮', tabs: ['calculator', 'modelcomp', 'capacity', 'multichannel'] },
-  { id: 'analytics_hub', name: 'Analytics', icon: '📈', tabs: ['historical', 'scenarios', 'charts'] },
-  { id: 'planning_hub', name: 'Planning', icon: '👥', tabs: ['workforce', 'scheduling', 'calendar', 'bpo'] },
-  { id: 'data_hub', name: 'Data', icon: '📥', tabs: ['import', 'export', 'assumptions'] },
-  { id: 'lab_hub', name: 'Lab', icon: '🧪', tabs: ['simulation', 'learn'] },
+const HUB_GROUPS: Array<{ id: string; name: string; code: string; tabs: Tab[] }> = [
+  { id: 'command', name: 'Command', code: '01', tabs: ['dashboard'] },
+  { id: 'calculator_hub', name: 'Calculator', code: '02', tabs: ['calculator', 'modelcomp', 'capacity', 'multichannel'] },
+  { id: 'analytics_hub', name: 'Analytics', code: '03', tabs: ['historical', 'scenarios', 'charts'] },
+  { id: 'planning_hub', name: 'Planning', code: '04', tabs: ['workforce', 'scheduling', 'calendar', 'bpo'] },
+  { id: 'data_hub', name: 'Data', code: '05', tabs: ['import', 'export', 'assumptions'] },
+  { id: 'lab_hub', name: 'Lab', code: '06', tabs: ['simulation', 'learn'] },
 ];
 
-const ALL_TABS: Array<{ id: Tab; name: string; icon: string; shortName?: string }> = [
-  { id: 'dashboard', name: 'Overview', icon: '🏠', shortName: 'OVER' },
-  { id: 'calculator', name: 'Standard', icon: '🧮', shortName: 'STD' },
-  { id: 'charts', name: 'Visuals', icon: '📈', shortName: 'CHART' },
-  { id: 'multichannel', name: 'Multi-Channel', icon: '💬', shortName: 'MULTI' },
-  { id: 'scenarios', name: 'What-If', icon: '⚖️', shortName: 'SCENAR' },
-  { id: 'modelcomp', name: 'Compare Models', icon: '🔄', shortName: 'COMP' },
-  { id: 'capacity', name: 'Reverse Calc', icon: '🔋', shortName: 'CAP' },
-  { id: 'assumptions', name: 'Assumptions', icon: '📋', shortName: 'ASSUM' },
-  { id: 'historical', name: 'Historical', icon: '📜', shortName: 'HIST' },
-  { id: 'calendar', name: 'Calendar', icon: '📅', shortName: 'CAL' },
-  { id: 'scheduling', name: 'Scheduling', icon: '⏰', shortName: 'SCHED' },
-  { id: 'workforce', name: 'Workforce', icon: '👥', shortName: 'STAFF' },
-  { id: 'bpo', name: 'BPO', icon: '🏢', shortName: 'BPO' },
-  { id: 'simulation', name: 'Simulation', icon: '🎲', shortName: 'SIM' },
-  { id: 'import', name: 'Import', icon: '📥', shortName: 'IN' },
-  { id: 'export', name: 'Export', icon: '📤', shortName: 'OUT' },
-  { id: 'learn', name: 'Educational', icon: '🎓', shortName: 'EDU' },
+const ALL_TABS: Array<{ id: Tab; name: string; code: string }> = [
+  { id: 'dashboard', name: 'Overview', code: 'OVER' },
+  { id: 'calculator', name: 'Standard', code: 'STD' },
+  { id: 'charts', name: 'Visuals', code: 'CHART' },
+  { id: 'multichannel', name: 'Multi-Channel', code: 'MULTI' },
+  { id: 'scenarios', name: 'What-If', code: 'SCEN' },
+  { id: 'modelcomp', name: 'Compare Models', code: 'COMP' },
+  { id: 'capacity', name: 'Reverse Calc', code: 'CAP' },
+  { id: 'assumptions', name: 'Assumptions', code: 'ASSUM' },
+  { id: 'historical', name: 'Historical', code: 'HIST' },
+  { id: 'calendar', name: 'Calendar', code: 'CAL' },
+  { id: 'scheduling', name: 'Scheduling', code: 'SCHED' },
+  { id: 'workforce', name: 'Workforce', code: 'STAFF' },
+  { id: 'bpo', name: 'BPO', code: 'BPO' },
+  { id: 'simulation', name: 'Simulation', code: 'SIM' },
+  { id: 'import', name: 'Import', code: 'IN' },
+  { id: 'export', name: 'Export', code: 'OUT' },
+  { id: 'learn', name: 'Educational', code: 'EDU' },
 ];
 
 // Tabs that need the database before they can render meaningful content.
 const DB_DEPENDENT_TABS: Tab[] = ['historical', 'calendar', 'scheduling', 'workforce', 'bpo', 'assumptions', 'import'];
-
-const TOUR_SEEN_KEY = 'ode_tour_seen';
 
 // Loading fallback for lazy-loaded components
 function TabLoadingFallback() {
@@ -151,11 +150,10 @@ function App() {
   const calculate = useCalculatorStore((state) => state.calculate);
   const refreshAll = useDatabaseStore((state) => state.refreshAll);
   const [activeTab, setActiveTab] = useState<Tab>('dashboard');
+  const [forecastVisits, setForecastVisits] = useState(0);
   const [mode, setMode] = useState<Mode>('simple');
   const [initStage, setInitStage] = useState<InitStage>('idle');
   const [dbError, setDbError] = useState<string | null>(null);
-  const [showTour, setShowTour] = useState<boolean>(false);
-  const [tourStep, setTourStep] = useState<number>(0);
   const [paletteOpen, setPaletteOpen] = useState<boolean>(false);
 
   // Cmd+K / Ctrl+K opens the command palette.
@@ -225,56 +223,6 @@ function App() {
     };
   }, [calculate]);
 
-  // Onboarding banner persistence
-  useEffect(() => {
-    if (localStorage.getItem(TOUR_SEEN_KEY) === 'true') {
-      setShowTour(false);
-    }
-  }, []);
-
-  const tourSteps = [
-    {
-      title: 'Import or Paste Data',
-      body: 'Use the Import tab to paste or load CSV/Excel. Example data is available to try instantly.',
-      action: () => setActiveTab('import'),
-      cta: 'Open Import',
-    },
-    {
-      title: 'Tune Inputs & Constraints',
-      body: 'Adjust volume, AHT, occupancy cap, and staffing model. Results update automatically.',
-      action: () => setActiveTab('calculator'),
-      cta: 'Go to Calculator',
-    },
-    {
-      title: 'Review & Export',
-      body: 'Check “With Your Agents”, copy results for Excel, or export from the Export tab.',
-      action: () => setActiveTab('export'),
-      cta: 'Open Export',
-    },
-  ];
-
-  const dismissTour = () => {
-    setShowTour(false);
-    localStorage.setItem(TOUR_SEEN_KEY, 'true');
-  };
-
-  const handleTourNext = () => {
-    const next = tourStep + 1;
-    if (next < tourSteps.length) {
-      setTourStep(next);
-      tourSteps[next]!.action();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else {
-      dismissTour();
-    }
-  };
-
-  const handleTourBack = () => {
-    const prev = Math.max(0, tourStep - 1);
-    setTourStep(prev);
-    tourSteps[prev]!.action();
-  };
-
   const enterAdvanced = (tab?: Tab) => {
     setMode('advanced');
     if (tab) {
@@ -284,7 +232,18 @@ function App() {
 
   const enterSimple = () => {
     setMode('simple');
-    setShowTour(false);
+  };
+
+  const openForecast = () => {
+    setForecastVisits(visits => visits + 1);
+    setActiveTab('historical');
+  };
+
+  const navigateFromGuide = (destination: 'import' | 'historical' | 'calculator') => {
+    setMode('advanced');
+    if (destination === 'historical') openForecast();
+    else setActiveTab(destination);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const currentGroup = HUB_GROUPS.find(g => g.tabs.includes(activeTab)) ?? HUB_GROUPS[0]!;
@@ -299,7 +258,7 @@ function App() {
     return {
       id: t.id,
       name: t.name,
-      icon: t.icon,
+      icon: t.code,
       hubName: meta.hub,
       description: meta.description,
     };
@@ -342,38 +301,54 @@ function App() {
       )}
 
       {/* Header */}
-      <header className="bg-bg-surface border-b border-border-subtle">
+      <header className="border-b border-t-2 border-border-subtle border-t-cyan bg-bg-surface">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 sm:py-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-3 sm:space-x-4">
+          <div className="flex flex-wrap items-center justify-between gap-y-2">
+            <div className="flex items-center space-x-3 sm:space-x-4 min-w-0">
               {/* CWF concentric mark */}
               <CwfLogo size={40} className="shrink-0" />
               <div>
                 <h1 className="text-sm sm:text-xl font-bold text-text-primary tracking-tight">
-                  OdeToErlangAndBromley
+                  <span className="sm:hidden">OdeToErlang</span>
+                  <span className="hidden sm:inline">OdeToErlangAndBromley</span>
                 </h1>
                 <p className="hidden sm:block text-2xs text-text-muted uppercase tracking-widest">
                   Contact Centre Capacity Planning
                 </p>
               </div>
             </div>
-            {/* Mode Toggle & Status */}
+            {/* These controls are always present, so their position never changes by mode. */}
             <div className="flex items-center space-x-3 sm:space-x-4">
-              <div className="bg-bg-elevated border border-border-subtle rounded-full p-1 flex items-center shadow-inner text-2xs">
+              <div
+                data-testid="mode-toggle"
+                className="bg-bg-elevated border border-border-subtle rounded-full p-1 flex items-center shadow-inner text-2xs shrink-0"
+              >
                 <button
                   onClick={enterSimple}
-                  className={`px-3 py-1 rounded-full font-semibold transition-colors ${mode === 'simple' ? 'bg-cyan text-bg-base shadow-glow-cyan' : 'text-text-secondary hover:text-text-primary'}`}
+                  className={`min-h-[44px] border border-transparent px-3 py-1 rounded-full font-semibold transition-colors ${mode === 'simple' ? 'bg-cyan text-bg-base shadow-glow-cyan' : 'text-text-secondary hover:text-text-primary'}`}
                 >
                   Simple
                 </button>
                 <button
                   onClick={() => enterAdvanced('calculator')}
-                  className={`px-3 py-1 rounded-full font-semibold transition-colors ${mode === 'advanced' ? 'bg-bg-surface border border-border-subtle text-text-primary' : 'text-text-secondary hover:text-text-primary'}`}
+                  className={`min-h-[44px] border px-3 py-1 rounded-full font-semibold transition-colors ${mode === 'advanced' ? 'bg-bg-surface border-border-subtle text-text-primary' : 'border-transparent text-text-secondary hover:text-text-primary'}`}
                 >
                   Advanced
                 </button>
               </div>
-              {mode === 'advanced' && (
+              <ThemeToggle />
+            </div>
+          </div>
+          {mode === 'advanced' && (
+            <div className="mt-3 flex items-center justify-between gap-4 border-t border-border-muted pt-3">
+              <button
+                type="button"
+                onClick={enterSimple}
+                className="min-h-[44px] rounded-lg border border-border-subtle bg-bg-elevated px-3 py-1.5 text-xs font-semibold text-text-secondary transition-colors hover:border-cyan/40 hover:text-text-primary"
+              >
+                ← Back to planner
+              </button>
+              <div className="ml-auto flex items-center gap-4">
                 <div className="hidden md:flex items-center space-x-6 text-xs">
                   <div className="flex items-center space-x-2">
                     <span className="status-dot status-dot-success"></span>
@@ -384,30 +359,66 @@ function App() {
                     <span className="text-text-secondary">NO CLOUD / NO DATA LEAVES</span>
                   </div>
                   <div className="text-text-muted">|</div>
-                  <div className="text-text-secondary">
-                    ERLANG B / C / A
-                  </div>
+                  <div className="text-text-secondary">MULTIPLE QUEUEING METHODS</div>
                 </div>
-              )}
-              {mode === 'advanced' && <MathModelSettings />}
-              <ThemeToggle />
+                <MathModelSettings />
+              </div>
             </div>
-          </div>
+          )}
         </div>
       </header>
 
       {mode === 'advanced' && (
         <>
+          {/* Mobile navigation uses explicit pickers so destinations are not hidden off-screen. */}
+          <nav
+            className="sticky top-0 z-20 border-b border-border-subtle bg-bg-surface p-3 sm:hidden"
+            aria-label="Mobile advanced navigation"
+          >
+            <div className="mx-auto grid max-w-7xl grid-cols-2 gap-3">
+              <label className="space-y-1 text-2xs font-semibold uppercase tracking-wider text-text-muted">
+                Section
+                <select
+                  aria-label="Choose section"
+                  value={activeGroup}
+                  onChange={(event) => {
+                    const group = HUB_GROUPS.find((candidate) => candidate.id === event.target.value);
+                    if (group) setActiveTab(group.tabs[0]!);
+                  }}
+                  className="mt-1 min-h-[44px] w-full rounded-lg border border-border-subtle bg-bg-elevated px-3 text-sm font-semibold normal-case tracking-normal text-text-primary"
+                >
+                  {HUB_GROUPS.map((group) => (
+                    <option key={group.id} value={group.id}>{group.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="space-y-1 text-2xs font-semibold uppercase tracking-wider text-text-muted">
+                Tool
+                <select
+                  aria-label="Choose tool"
+                  value={activeTab}
+                  onChange={(event) => setActiveTab(event.target.value as Tab)}
+                  className="mt-1 min-h-[44px] w-full rounded-lg border border-border-subtle bg-bg-elevated px-3 text-sm font-semibold normal-case tracking-normal text-text-primary"
+                >
+                  {visibleSubTabs.map((tab) => (
+                    <option key={tab.id} value={tab.id}>{tab.name}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </nav>
+
+          <div className="hidden sm:contents">
           {/* Hub Navigation */}
           <nav className="bg-bg-surface border-b border-border-subtle sticky top-0 z-20" role="navigation" aria-label="Hub navigation">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-              <div className="flex space-x-1 overflow-x-auto py-2 scrollbar-none" role="tablist">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-auto scrollbar-none">
+              <div className="flex space-x-1 py-2 min-w-max" role="tablist">
                 {HUB_GROUPS.map((group) => (
                   <button
                     key={group.id}
                     onClick={() => setActiveTab(group.tabs[0]!)}
                     className={`
-                      px-4 py-2 text-xs font-bold whitespace-nowrap transition-all duration-fast rounded-lg
+                      px-4 py-2 text-xs font-bold whitespace-nowrap transition-all duration-fast rounded-md
                       flex items-center gap-2 uppercase tracking-widest
                       ${activeGroup === group.id
                         ? 'bg-cyan text-bg-base shadow-glow-cyan'
@@ -415,7 +426,9 @@ function App() {
                       }
                     `}
                   >
-                    <span>{group.icon}</span>
+                    <span className={`text-2xs ${activeGroup === group.id ? 'text-bg-base/70' : 'text-text-muted'}`}>
+                      {group.code}
+                    </span>
                     <span>{group.name}</span>
                   </button>
                 ))}
@@ -426,8 +439,8 @@ function App() {
           {/* Sub-Tab Navigation (Only if group has > 1 tab) */}
           {visibleSubTabs.length > 1 && (
             <nav className="bg-bg-base border-b border-border-muted sticky top-[49px] z-10" role="navigation" aria-label="Sub-tab navigation">
-              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div className="flex space-x-4 overflow-x-auto py-2 scrollbar-none" role="tablist">
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 overflow-x-auto scrollbar-none">
+                <div className="flex space-x-4 py-2 min-w-max" role="tablist">
                   {visibleSubTabs.map((tab) => (
                     <button
                       key={tab.id}
@@ -442,7 +455,7 @@ function App() {
                         }
                       `}
                     >
-                      <span className="text-[14px]">{tab.icon}</span>
+                      <span className="text-[9px] font-bold tracking-[0.16em] text-text-muted">{tab.code}</span>
                       <span>{tab.name}</span>
                     </button>
                   ))}
@@ -450,13 +463,17 @@ function App() {
               </div>
             </nav>
           )}
+          </div>
         </>
       )}
 
       {/* Main Content */}
       <main id="main-content" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         {mode === 'simple' ? (
-          <SimpleLanding onOpenAdvanced={() => enterAdvanced('calculator')} />
+          <SimpleLanding
+            onOpenAdvanced={() => enterAdvanced('calculator')}
+            onOpenForecast={() => enterAdvanced('import')}
+          />
         ) : (
           <>
             {/* Tab Content */}
@@ -489,7 +506,7 @@ function App() {
                       {activeTab === 'modelcomp' && <ModelComparison />}
                       {activeTab === 'capacity' && <ReverseCalculator />}
                       {activeTab === 'assumptions' && <AssumptionsPanel />}
-                      {activeTab === 'historical' && <HistoricalAnalysis />}
+                      {activeTab === 'historical' && <HistoricalAnalysis key={forecastVisits} initialView={forecastVisits > 0 ? 'forecast' : 'analysis'} />}
                       {activeTab === 'calendar' && <CalendarView />}
                       {activeTab === 'scheduling' && <SchedulingTab />}
                       {activeTab === 'workforce' && <WorkforceTab />}
@@ -497,7 +514,7 @@ function App() {
                       {activeTab === 'simulation' && <SimulationTab />}
                       {activeTab === 'import' && (
                         <div className="space-y-6">
-                          <SmartCSVImport />
+                          <SmartCSVImport onOpenForecast={openForecast} />
                         </div>
                       )}
                       {activeTab === 'export' && <ExportPanel />}
@@ -563,10 +580,10 @@ function App() {
                 <div>
                   <h4 className="font-semibold text-text-primary mb-2 uppercase tracking-wide text-2xs">Features</h4>
                   <ul className="text-text-muted space-y-1">
-                    <li><span className="text-green">+</span> Erlang B, C, A formulas</li>
-                    <li><span className="text-green">+</span> Multi-channel with concurrency</li>
-                    <li><span className="text-green">+</span> CSV import/export</li>
-                    <li><span className="text-green">+</span> What-if scenarios</li>
+                    <li><span className="text-cyan">+</span> Erlang B, C, A formulas</li>
+                    <li><span className="text-cyan">+</span> Multi-channel with concurrency</li>
+                    <li><span className="text-cyan">+</span> CSV import/export</li>
+                    <li><span className="text-cyan">+</span> What-if scenarios</li>
                   </ul>
                 </div>
                 <div>
@@ -582,58 +599,14 @@ function App() {
               </div>
               <div className="mt-6 pt-4 border-t border-border-muted text-center">
                 <p className="text-2xs text-text-muted">
-                  2025 SteS / MIT License / 100% Browser-Based / No Data Collection
+                  {new Date().getFullYear()} SteS / MIT License / 100% Browser-Based / No Data Collection
                 </p>
               </div>
             </footer>
           </>
         )}
       </main>
-
-      {/* Guided Tour Overlay */}
-      {mode === 'advanced' && showTour && (
-        <div className="fixed inset-0 z-40 bg-bg-base/80 backdrop-blur-sm flex items-center justify-center px-4">
-          <div className="bg-bg-surface border border-border-subtle rounded-lg shadow-lg max-w-md w-full p-5 space-y-3">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-3xs text-text-muted uppercase tracking-widest">Quick Tour</p>
-                <h3 className="text-lg font-semibold text-text-primary">{tourSteps[tourStep]!.title}</h3>
-              </div>
-              <button
-                onClick={dismissTour}
-                className="text-2xs text-text-muted hover:text-text-secondary"
-              >
-                Skip
-              </button>
-            </div>
-            <p className="text-sm text-text-secondary leading-relaxed">{tourSteps[tourStep]!.body}</p>
-            <button
-              onClick={tourSteps[tourStep]!.action}
-              className="text-2xs font-semibold text-cyan uppercase tracking-widest underline"
-            >
-              {tourSteps[tourStep]!.cta}
-            </button>
-            <div className="flex items-center justify-between text-2xs text-text-muted">
-              <span>Step {tourStep + 1} / {tourSteps.length}</span>
-              <div className="space-x-2">
-                <button
-                  onClick={handleTourBack}
-                  disabled={tourStep === 0}
-                  className="px-3 py-1 border border-border-subtle rounded disabled:opacity-40"
-                >
-                  Back
-                </button>
-                <button
-                  onClick={handleTourNext}
-                  className="px-3 py-1 bg-cyan text-bg-base rounded"
-                >
-                  {tourStep === tourSteps.length - 1 ? 'Done' : 'Next'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <PlanningGuide mode={mode} activeTab={activeTab} onNavigate={navigateFromGuide} />
     </div>
   );
 }

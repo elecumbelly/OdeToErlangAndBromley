@@ -34,8 +34,10 @@ html {
 
   /* Primary accent token (legacy name `cyan` retained so the 43 components
      wired to bg-cyan / text-cyan / shadow-glow-cyan automatically pick up
-     the brand yellow without a sweep). */
+     the brand yellow without a sweep). `--color-cyan-text` is the accent as
+     text, links and chart lines: yellow can't be read on a light page. */
   --color-cyan: var(--cwf-yellow);
+  --color-cyan-text: var(--cwf-yellow);
   --color-magenta: var(--cwf-silver);
   --color-green: #8FD17A;
   --color-amber: var(--cwf-yellow);
@@ -76,6 +78,7 @@ html.light {
   --color-border-active: var(--cwf-yellow);
 
   --color-cyan: var(--cwf-yellow);
+  --color-cyan-text: #6B6000;
   --color-magenta: #1a1a1a;
   --color-green: #2D7A2D;
   --color-amber: #C29400;
@@ -85,6 +88,11 @@ html.light {
   color-scheme: light;
   background-color: var(--color-bg-base);
   color: var(--color-text-primary);
+}
+
+/* Text on yellow is black in both modes. */
+html.light :is(.bg-cyan, .hover\:bg-cyan:hover, .skip-link) {
+  --color-bg-base: #000000;
 }
 
 html.light body {
@@ -159,13 +167,12 @@ body {
    ============================================================================ */
 
 a {
-  color: var(--cwf-yellow);
+  color: var(--color-cyan-text);
   text-decoration: none;
   transition: color 100ms ease-out;
 }
 
 a:hover {
-  color: var(--cwf-yellow-dim);
   text-decoration: underline;
 }
 
@@ -173,57 +180,52 @@ a:hover {
    FORM ELEMENTS
    ============================================================================ */
 
-input,
-textarea,
-select,
-button {
-  font-family: inherit;
-  font-size: inherit;
-  line-height: inherit;
-  letter-spacing: inherit;
-}
+@layer base {
+  input,
+  textarea,
+  select,
+  button {
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+    letter-spacing: inherit;
+  }
 
-input[type="text"],
-input[type="number"],
-input[type="email"],
-input[type="password"],
-input[type="search"],
-textarea,
-select {
-  background-color: var(--color-bg-surface);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 6px;
-  color: var(--color-text-primary);
-  padding: 8px 12px;
-  transition: border-color 100ms ease-out, box-shadow 100ms ease-out;
-}
+  input[type="text"],
+  input[type="number"],
+  input[type="email"],
+  input[type="password"],
+  input[type="search"],
+  textarea,
+  select {
+    background-color: var(--color-bg-surface);
+    border: 1px solid var(--color-border-subtle);
+    border-radius: 6px;
+    color: var(--color-text-primary);
+    padding: 8px 12px;
+    transition: border-color 100ms ease-out, box-shadow 100ms ease-out;
+  }
 
-input:focus,
-textarea:focus,
-select:focus {
-  border-color: var(--cwf-yellow);
-  box-shadow: 0 0 0 3px rgba(255, 239, 0, 0.18);
-}
+  input:focus,
+  textarea:focus,
+  select:focus {
+    border-color: var(--cwf-yellow);
+    box-shadow: 0 0 0 3px rgba(255, 239, 0, 0.18);
+  }
 
-input::placeholder,
-textarea::placeholder {
-  color: var(--color-text-muted);
-}
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--color-text-muted);
+  }
 
-/* ============================================================================
-   BUTTONS — Base reset
-   ============================================================================ */
+  button {
+    cursor: pointer;
+  }
 
-button {
-  cursor: pointer;
-  border: none;
-  background: transparent;
-  padding: 0;
-}
-
-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
 }
 
 /* ============================================================================

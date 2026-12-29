@@ -23,8 +23,6 @@ OdeToErlangAndBromley is a comprehensive, professional-grade browser-based platf
 
 ### 🏛️ **Command Centre (Dashboard)**
 - **Health Overview:** Real-time analysis of your current staffing vs. demand.
-- **Actionable Alerts:** Instant notification of understaffing risks or high occupancy burnout.
-- **Trend Tracking:** 7-day performance visualization at a glance.
 
 ### 📐 **The Math Engine**
 - **Erlang A, B, and C:** Support for everything from trunk sizing to complex queues with abandonment.
@@ -33,12 +31,12 @@ OdeToErlangAndBromley is a comprehensive, professional-grade browser-based platf
 
 ### 📜 **Historical Analysis & Forecasting**
 - **Universal Ingest:** Smart CSV mapper works with reports from any ACD (Avaya, Genesys, Five9, etc.).
-- **Pattern Detection:** Automated identification of "Day of Week" and "Time of Day" volume trends.
-- **Advanced Projections:** Generate 14-90 day forecasts using Linear Regression, Moving Averages, and Exponential Smoothing.
+- **Pattern Detection:** Automated identification of "Day of Week" volume trends.
+- **Advanced Projections:** Generate 14, 30 or 60-day forecasts using Linear Regression, Moving Averages, and Exponential Smoothing.
 
 ### ⏰ **Automated Scheduling**
 - **Staff Directory:** Manage roles, skills, and attrition risks for your entire team.
-- **Auto-Scheduler:** AI-driven shift generation that matches staff availability to forecasted demand.
+- **Auto-Scheduler:** Algorithmic shift generation that matches staff availability to forecasted demand.
 - **A/B Comparison:** Run different optimization methods (Greedy vs. Local Search) to find the most efficient roster.
 
 ### 📱 **Mobile Manager Mode**
@@ -54,7 +52,7 @@ OdeToErlangAndBromley represents a new breed of web application:
 - **Database:** `sql.js` (SQLite compiled to WebAssembly) providing a 31-table relational schema in-browser.
 - **Persistence:** SQLite binary is persisted to **IndexedDB**—your data survives browser refreshes and works offline.
 - **Logic:** Complex math and optimization engines written in pure TypeScript.
-- **UI:** React 18 + Tailwind CSS + Recharts for hardware-accelerated visualizations.
+- **UI:** React 19 + Tailwind CSS + Recharts for hardware-accelerated visualizations.
 
 ---
 

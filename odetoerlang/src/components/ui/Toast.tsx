@@ -65,7 +65,7 @@ const icons: Record<ToastVariant, string> = {
 
 function ToastContainer({ toasts, removeToast }: { toasts: Toast[]; removeToast: (id: string) => void }) {
   return (
-    <div className="fixed bottom-4 right-4 z-50 flex flex-col gap-2">
+    <div className="fixed right-4 top-4 z-50 flex flex-col gap-2">
       {toasts.map((toast) => (
         <ToastItem key={toast.id} toast={toast} onDismiss={() => removeToast(toast.id)} />
       ))}
@@ -103,8 +103,13 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
     >
       <span className="text-lg">{icons[toast.variant]}</span>
       <span className="flex-1 text-sm font-medium">{toast.message}</span>
-      <button onClick={onDismiss} className="opacity-70 hover:opacity-100 transition-opacity">
-        \u2715
+      <button
+        type="button"
+        onClick={onDismiss}
+        aria-label="Dismiss notification"
+        className="flex min-h-[44px] min-w-[44px] items-center justify-center opacity-70 transition-opacity hover:opacity-100"
+      >
+        ×
       </button>
     </div>
   );

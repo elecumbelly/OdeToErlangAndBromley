@@ -71,6 +71,7 @@ export interface StatisticalSummary {
 export interface HistoricalInsights {
   dateRange: { start: string; end: string };
   totalRecords: number;
+  totalVolume: number;
   dailyAggregates: DailyAggregate[];
   volumeTrend: TrendAnalysis;
   ahtTrend: TrendAnalysis;
@@ -375,6 +376,7 @@ export function analyzeHistoricalData(data: HistoricalData[]): HistoricalInsight
   return {
     dateRange,
     totalRecords: data.length,
+    totalVolume: sorted.reduce((sum, record) => sum + record.volume, 0),
     dailyAggregates,
     volumeTrend: analyzeTrend(dailyVolumes),
     ahtTrend: analyzeTrend(dailyAhts),
@@ -384,6 +386,55 @@ export function analyzeHistoricalData(data: HistoricalData[]): HistoricalInsight
     ahtStats,
     slaStats
   };
+}
+
+/**
+ * Minutes since midnight of `9:00`, `0900`, `1:30 PM` or a date with a time after it; null if
+ * it is no time of day. The database returns a time without a colon as a number: 900 for 0900.
+ */
+function startMinute(time: string | number | null | undefined): number | null {
+  const text = String(time ?? '').trim();
+  const match = /^(?:[\d/-]{8,10}[T ])?(\d{1,2}):?(\d{2})(?::\d{2})?(?!\d)(?:\.\d+)?\s*([ap]m)?/i.exec(
+    /^\d{1,3}$/.test(text) ? text.padStart(4, '0') : text,
+  );
+  if (!match) return null;
+  let hour = Number(match[1]);
+  const half = match[3]?.toLowerCase();
+  if (half) hour = (hour % 12) + (half === 'pm' ? 12 : 0);
+  const minute = Number(match[2]);
+  return hour < 24 && minute < 60 ? hour * 60 + minute : null;
+}
+
+export interface IntervalPattern {
+  minutes: 15 | 30 | 60;
+  /** Average number of different start times per date. */
+  perDay: number;
+}
+
+/** What one row of the history stands for: null when the rows are daily totals or can't be told apart by time. */
+export function describeIntervals(rows: HistoricalData[]): IntervalPattern | null {
+  const startsByDate = new Map<string, Set<number>>();
+  for (const row of rows) {
+    const start = startMinute(row.interval_start);
+    if (start === null) return null;
+    startsByDate.set(row.date, (startsByDate.get(row.date) ?? new Set()).add(start));
+  }
+
+  const distances = new Map<number, number>();
+  let intervals = 0;
+  for (const starts of startsByDate.values()) {
+    const sorted = [...starts].sort((a, b) => a - b);
+    intervals += sorted.length;
+    for (let i = 1; i < sorted.length; i++) {
+      const distance = sorted[i]! - sorted[i - 1]!;
+      distances.set(distance, (distances.get(distance) ?? 0) + 1);
+    }
+  }
+  // The most common distance, so that one stray row doesn't change the interval.
+  const minutes = [...distances].sort((a, b) => b[1] - a[1])[0]?.[0];
+
+  if (minutes !== 15 && minutes !== 30 && minutes !== 60) return null;
+  return { minutes, perDay: intervals / startsByDate.size };
 }
 
 /**

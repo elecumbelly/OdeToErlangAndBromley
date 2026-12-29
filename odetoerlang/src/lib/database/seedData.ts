@@ -298,7 +298,7 @@ export async function seedDatabase() {
     `);
 
     db.run(`
-      INSERT INTO OptimizationMethods (method_key, method_name, version, description)
+      INSERT OR IGNORE INTO OptimizationMethods (method_key, method_name, version, description)
       VALUES
         ('greedy', 'Greedy Fill', '1.0', 'Fast fill that logs but does not block constraint violations'),
         ('local_search', 'Local Search', '1.0', 'Greedy fill that skips assignments violating rest/hours constraints'),
@@ -315,12 +315,12 @@ export async function seedDatabase() {
 }
 
 /**
- * Check if database has been seeded
+ * Check if database has been seeded. Sites can't be removed in the app; staff can.
  */
 export function isDatabaseSeeded(): boolean {
   const db = getDatabase();
 
-  const result = db.exec('SELECT COUNT(*) as count FROM Staff');
+  const result = db.exec('SELECT COUNT(*) as count FROM Sites');
   const count = result[0]?.values[0]?.[0] as number;
 
   return count > 0;

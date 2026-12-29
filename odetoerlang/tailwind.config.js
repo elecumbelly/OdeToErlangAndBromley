@@ -55,6 +55,10 @@ export default {
         },
       },
 
+      textColor: {
+        cyan: 'var(--color-cyan-text)',
+      },
+
       // Typography — CWF brand: Helvetica family
       fontFamily: {
         sans: ['Helvetica', '"Helvetica Neue"', 'Arial', 'sans-serif'],

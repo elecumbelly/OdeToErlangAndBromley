@@ -1,18 +1,44 @@
 # TODO - OdeToErlangAndBromley
 
-**Status:** Build/tests passing (569 unit + 7 Playwright), version 0.2.3. Major features shipped (calculator, scenarios/model comparison, capacity, historical/forecasting, workforce/BPO, simulation, import/export, tour, mobile sticky KPIs, DB backup).
+**Status:** Build/tests passing (673 unit + 109 Playwright), version 0.2.3. All items tracked before 2026-12-29 shipped.
 
 **Open items:**
 
-- **Mobile chrome overflow at phone widths** — header toolbar (`Simple`/`Advanced`/`MATH MODEL`/theme toggle) and tab nav (`📊 Command`/`🧮 Calculator`/...) overflow at 360px and 390px viewports. Forms stack correctly (the 2026-05-16 fix in `92cea7f` covered them). Both fail cases are guarded by `test.fail()` in `odetoerlang/e2e/mobile-viewports.spec.ts` so CI alerts when fixed. Fix lives in `src/App.tsx` — header banner needs `flex-wrap` or small-viewport collapse; tab nav needs `overflow-x-auto` parent. Details in `docs/qa/2026-05-17-mobile-signoff.md`.
-- **Playwright E2E coverage** — calculator happy path + 6 mobile viewport tests landed in `chore/followups-2026-05-17`. The original plan asked for additional specs covering import-apply and export-backup flows. No audit impact; pure regression-net work.
+Found on 2026-12-29:
 
-**Smaller follow-ups surfaced by the 2026-05-17 dep-bump pass:**
+- The older Advanced screens (Multi-Channel, Compare Models, Reverse Calc, parts of Simulation and Educational) still have fixed white panels, which look out of place in dark mode. Some of their classes name colours that no longer exist: `primary-*`, `purple`, and `success-*`, `warning-*` and `error-*` in `ui/StatusBadge.tsx`.
+- The grey of small labels (`--color-text-muted`) has a contrast of 3.9 to 4.3 on light backgrounds; 4.5 is the usual minimum. The amber warnings in light mode are at 2.1 to 2.6.
+- Historical Analysis names the dates of all records, also when the range is "Last 30 Days".
+- Imported rows can't be removed in the app, and there is no way to start afresh (`resetDatabase()` isn't called anywhere). A corrected file is added to the rows of the first one.
+- Two open pages of the app overwrite each other's data, because each saves its whole copy of the database.
+- A save that fails, for example because the storage is full, only shows in the browser's console. The import still says "Data Saved to Database!".
+- A stored database that can't be read gives "DB ERROR" on every visit until a good backup is restored on the Export screen. A backup with an unknown version number is accepted.
+- If no day in a file is above 12, dates like 03/04/2025 are read as month first.
+- Numbers with a space or a point as thousands separator (2 400 or 2.400) are read as 2 and 2.4. With a decimal comma, 245,333 is read as 245333, also in files separated by semicolons.
+- One row with a readable but wrong date more than four weeks after the last real day (2052-03-02) leaves the forecast with "More history needed for a trustworthy forecast", because only the days after the last long gap count. The message doesn't mention the odd date; it only appears as the end date in "Analyzing … records from … to …".
+- The message about rows left out for their date shows the first such cell as it is, so `""` if it is empty.
+- A quote that is opened in a file and never closed takes in all rows after it. In a date cell the message above shows that whole text; in another cell those rows are lost without a message.
+- Days filled in for the forecast also count in its hold-out tests, so in a short history with missing days the error shown is too small. In trials with made-up data, 8 days missing in a year made no difference; about four weeks missing in twelve made 3.9% of 6.6%. If all days tested have a volume of 0, WAPE shows 0%.
+- Answered Calls are stored as the number of agents (`actual_agents`) if there is no agents column, or its cell is empty or 0. No screen uses that number yet.
+- After the planning guide is opened by keyboard, its buttons come before the button that opened it, so they are reached with Shift+Tab.
+- While "Sync with assumptions" is on, which is the default, a typed handling time goes back to the campaign's default as soon as the calculator is opened again.
+- `autoSelectMethod`, `forecastWithMovingAverage`, `forecastWithExponentialSmoothing` and `forecastWithRegression` in `advancedForecasting.ts` are no longer used by any screen.
+- A row that is repeated within one file counts twice, without a message. Rows of a second queue with the same values as rows already in the campaign are skipped; the message only gives their number.
+- After importing a file again, the summary still shows its full volume next to "Rows Saved 0", and "Avg SL 0%" when the file has no service level.
+- The front page keeps saying "Calculating your staffing requirement…" for volumes above 100,000, next to the message about the limit, and a click on its field labels opens the explanation, not the field.
+- No automated test opens a database saved by an earlier version. It was tried by hand on 2026-12-29 with 12 past formats.
 
-- `eslint-plugin-react-hooks` is pinned at 5.2.0. v7 adds `react-hooks/purity` and `react-hooks/set-state-in-effect` rules that flag 27 sites in current source — a refactor opportunity, not a bug. Triage scope first (see `docs/plans/2026-05-17-followups.md#followup-e`).
-- Tailwind 4 `tailwind.config.js` is referenced via `@config` rather than migrated to `@theme` blocks in CSS. ~180 lines of token definitions worth porting eventually for v4-native ergonomics. Cosmetic.
-- Recharts 3 dashboard QA — current mobile spec exercises calculator only. Dashboard, scenarios, and historical-analysis charts not yet visually smoked under recharts 3 defaults. Add a spec when these surfaces are touched anyway.
+The 2026-05-17 burn-down cleared the earlier backlog:
 
-**Audit floor (post-2026-05-17):** 7 vulnerabilities (6 high, 1 moderate), all transitive dev-tooling, none in the shipped bundle. Entry points: `eslint-plugin-jsx-a11y` (3), `eslint` (3), `vite-plugin-pwa` (1) — all upstream-blocked pending fixed releases.
+- Mobile chrome overflow at phone widths — fixed in `src/App.tsx` (header `flex-wrap` + tab-nav `overflow-x-auto` parent + sub-tab-nav same pattern); regression-locked by the viewport tests in `e2e/mobile-viewports.spec.ts`.
+- Playwright E2E coverage — covering calculator happy path, CSV import (sample-data route), CSV export download, DB sqlite backup download, plus 3×3 viewport sweep (landing / advanced calculator / dashboard).
+- Dashboard recharts 3 mobile QA — covered by 3 dashboard viewport tests; no overflows under recharts 3 defaults.
+- `eslint-plugin-react-hooks` upgraded to 7.1.1 — the five new strictness rules (`purity`, `refs`, `set-state-in-effect`, `preserve-manual-memoization`, `immutability`) are explicitly disabled in `eslint.config.js` with per-rule rationale referencing the codebase patterns they flag. Canonical `rules-of-hooks` and `exhaustive-deps` remain enforced.
 
-Everything else tracked here has been delivered. Update this file only when new work is identified.
+**Deliberately deferred (low value):**
+
+- Tailwind 4 native `@theme` migration — attempted, reverted. The CSS in `index.css` uses runtime-themed `--color-bg-base` etc., which requires `@theme inline` + matching value declarations to register the utilities under v4. The dual-theme (`html` / `html.light`) variable swap is fragile to migrate; the current `@config "../tailwind.config.js"` directive is a fully supported v4 path and the JS config is the canonical source of truth. Worth revisiting only if/when tailwind 4 publishes clearer dual-theme migration guidance.
+
+**Security audit (2026-12-29):** `pnpm audit` finds no known vulnerabilities, dev tooling included. `workbox-build` still asks for an old `glob`, so `pnpm.overrides` in `odetoerlang/package.json` lifts it to 14. ESLint 9 no longer gets updates.
+
+Update this file only when new work is identified.

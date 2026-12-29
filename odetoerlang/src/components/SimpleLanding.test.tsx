@@ -83,9 +83,11 @@ describe('SimpleLanding — beginner affordances', () => {
     expect(tip.textContent).toMatch(/breaks, training/i);
   });
 
-  test('"Start here" badge appears on the first preset', () => {
+  test('examples are presented as an optional, intentional starting point', () => {
     render(<SimpleLanding onOpenAdvanced={() => undefined} />);
-    expect(screen.getByText(/Start here/i)).toBeInTheDocument();
+    expect(screen.getByText(/Try an example/i)).toBeInTheDocument();
+    expect(screen.getByText(/quick starting point/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Optional$/i)).toBeInTheDocument();
   });
 
   test('staffing assumptions section is open by default', () => {
@@ -99,7 +101,6 @@ describe('SimpleLanding — beginner affordances', () => {
   test('glossary section renders the key terms', () => {
     render(<SimpleLanding onOpenAdvanced={() => undefined} />);
     expect(screen.getByText(/What do these terms mean\?/i)).toBeInTheDocument();
-    // "Erlang C" also appears in the hero kicker; restrict to the glossary <dt>.
     const erlangTerms = screen.getAllByText(/^Erlang C$/);
     expect(erlangTerms.some((el) => el.tagName === 'DT')).toBe(true);
     expect(screen.getByText(/AHT \(Average Handle Time\)/i)).toBeInTheDocument();
@@ -118,5 +119,27 @@ describe('SimpleLanding — beginner affordances', () => {
     render(<SimpleLanding onOpenAdvanced={onOpenAdvanced} />);
     fireEvent.click(screen.getByRole('button', { name: /Open advanced planner/i }));
     expect(onOpenAdvanced).toHaveBeenCalledTimes(1);
+  });
+
+  test('starts the import-to-forecast workflow from the primary CTA', () => {
+    const onOpenForecast = vi.fn();
+    render(<SimpleLanding onOpenAdvanced={() => undefined} onOpenForecast={onOpenForecast} />);
+    fireEvent.click(screen.getByRole('button', { name: /Import data and build a forecast/i }));
+    expect(onOpenForecast).toHaveBeenCalledTimes(1);
+  });
+
+  test('explains what happens after importing data', () => {
+    render(<SimpleLanding onOpenAdvanced={() => undefined} onOpenForecast={() => undefined} />);
+    expect(screen.getByText(/check the data and compare suitable forecast methods/i)).toBeInTheDocument();
+  });
+
+  test('lets the planner use an abandonment-aware queue method without forcing Erlang C', () => {
+    render(<SimpleLanding onOpenAdvanced={() => undefined} />);
+    mockSetInput.mockClear();
+
+    fireEvent.click(screen.getByText(/How does this queue behave\?/i));
+    fireEvent.click(screen.getByRole('button', { name: /Customers may abandon/i }));
+
+    expect(mockSetInput).toHaveBeenCalledWith('model', 'A');
   });
 });

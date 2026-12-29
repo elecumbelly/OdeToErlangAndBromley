@@ -1,5 +1,5 @@
 import { Component, type ReactNode } from 'react'
-import { createRoot } from 'react-dom/client'
+import { createRoot, type Root } from 'react-dom/client'
 import './index.css'
 import App from './App.tsx'
 import { ToastProvider } from './components/ui/Toast'
@@ -21,26 +21,26 @@ class RootErrorBoundary extends Component<{ children: ReactNode }, { error: Erro
       return (
         <div style={{
           minHeight: '100vh',
-          background: '#09090b',
-          color: '#ef4444',
+          background: '#000000',
+          color: '#E6E6E9',
           padding: '2rem',
-          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+          fontFamily: 'Helvetica, "Helvetica Neue", Arial, sans-serif',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
           textAlign: 'center'
         }}>
-          <h1 style={{ color: '#22d3ee', marginBottom: '1rem', fontSize: '1.5rem', fontWeight: 'bold' }}>Application Error</h1>
-          <div style={{ background: '#18181b', padding: '1.5rem', borderRadius: '0.5rem', border: '1px solid #27272a', maxWidth: '40rem', width: '100%' }}>
-            <p style={{ marginBottom: '1rem', color: '#fff' }}>{this.state.error.message}</p>
+          <h1 style={{ color: '#FFEF00', marginBottom: '1rem', fontSize: '1.5rem', fontWeight: 'bold' }}>Application Error</h1>
+          <div style={{ background: '#0a0a0a', padding: '1.5rem', border: '1px solid rgba(230, 230, 233, 0.18)', maxWidth: '40rem', width: '100%' }}>
+            <p style={{ marginBottom: '1rem', color: '#E6E6E9' }}>{this.state.error.message}</p>
             <button
               onClick={() => window.location.reload()}
               style={{
                 marginTop: '1rem',
                 padding: '0.5rem 1rem',
-                background: '#22d3ee',
-                color: '#09090b',
+                background: '#FFEF00',
+                color: '#000000',
                 border: 'none',
                 borderRadius: '0.25rem',
                 cursor: 'pointer',
@@ -57,7 +57,17 @@ class RootErrorBoundary extends Component<{ children: ReactNode }, { error: Erro
   }
 }
 
-createRoot(document.getElementById('root')!).render(
+const rootElement = document.getElementById('root');
+if (!rootElement) {
+  throw new Error('Application root element was not found.');
+}
+
+const root = (import.meta.hot?.data.root as Root | undefined) ?? createRoot(rootElement);
+if (import.meta.hot) {
+  import.meta.hot.data.root = root;
+}
+
+root.render(
   <RootErrorBoundary>
     <ToastProvider>
       <App />

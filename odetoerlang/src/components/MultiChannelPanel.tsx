@@ -137,7 +137,7 @@ export default function MultiChannelPanel() {
 
         <button
           onClick={addChannel}
-          className="w-full md:w-auto px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
+          className="w-full md:w-auto px-4 py-2 bg-cyan text-bg-base rounded-lg hover:bg-cyan/90 transition-colors"
         >
           + Add Channel
         </button>
@@ -149,7 +149,7 @@ export default function MultiChannelPanel() {
           const result = channelResults.find(r => r.channel.id === channel.id);
 
           return (
-            <div key={channel.id} className="bg-white rounded-lg shadow p-6">
+            <div key={channel.id} className="bg-white text-gray-900 rounded-lg shadow p-6">
               <div className="flex items-start justify-between mb-4">
                 <div className="flex items-center space-x-2">
                   <span className="text-2xl">{channel.icon}</span>
@@ -157,7 +157,7 @@ export default function MultiChannelPanel() {
                     type="text"
                     value={channel.name}
                     onChange={(e) => updateChannel(channel.id, { name: e.target.value })}
-                    className="text-lg font-semibold text-gray-900 border-b border-transparent hover:border-gray-300 focus:border-primary-500 outline-none"
+                    className="text-lg font-semibold text-text-primary border-b border-transparent hover:border-gray-300 focus:border-primary-500 outline-none"
                   />
                 </div>
                 <button
@@ -253,7 +253,7 @@ export default function MultiChannelPanel() {
       </div>
 
       {/* Summary Panel */}
-      <div className="bg-gradient-to-r from-primary-50 to-blue-50 rounded-lg shadow p-6">
+      <div className="bg-gradient-to-r from-white to-blue-50 rounded-lg shadow p-6">
         <h3 className="text-lg font-semibold text-gray-900 mb-4">Staffing Summary</h3>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -265,7 +265,7 @@ export default function MultiChannelPanel() {
 
           <div>
             <p className="text-sm text-gray-600 mb-1">Blended Model ({blendingPercent}%)</p>
-            <p className="text-3xl font-bold text-primary-600">{totalFTEBlended.toFixed(1)}</p>
+            <p className="text-3xl font-bold text-blue-600">{totalFTEBlended.toFixed(1)}</p>
             <p className="text-xs text-gray-500 mt-1">FTE (multi-skilled agents)</p>
           </div>
 

@@ -8,6 +8,7 @@ import {
   analyzeMonthly,
   analyzeTrend,
   analyzeHistoricalData,
+  describeIntervals,
   getForecastFromPatterns
 } from './historicalAnalysis';
 import type { HistoricalData } from '../database/dataAccess';
@@ -311,6 +312,18 @@ describe('analyzeHistoricalData', () => {
     expect(insights!.monthlyPatterns).toHaveLength(12);
     expect(insights!.volumeStats.count).toBe(30);
   });
+
+  test('reports total contact volume separately from the number of records', () => {
+    const data = createMockHistoricalData(
+      ['2024-01-01', '2024-01-01', '2024-01-02'],
+      [950, 1000, 1050],
+    );
+
+    const insights = analyzeHistoricalData(data);
+
+    expect(insights!.totalRecords).toBe(3);
+    expect(insights!.totalVolume).toBe(3000);
+  });
 });
 
 // ============================================================================
@@ -339,5 +352,172 @@ describe('getForecastFromPatterns', () => {
     const saturdayForecast = getForecastFromPatterns(insights!, '2024-02-03', false);
 
     expect(mondayForecast).toBeGreaterThan(saturdayForecast);
+  });
+});
+
+// ============================================================================
+// describeIntervals Tests
+// ============================================================================
+
+describe('describeIntervals', () => {
+  const rows = (starts: Record<string, Array<string | undefined>>, volume = 40): HistoricalData[] =>
+    Object.entries(starts).flatMap(([date, times]) =>
+      times.map((time): HistoricalData => ({
+        campaign_id: 1,
+        date,
+        volume,
+        aht: 300,
+        ...(time === undefined ? {} : { interval_start: time }),
+      })),
+    );
+
+  const quarterHours = ['09:00', '09:15', '09:30', '09:45'];
+  const halfHours = ['9:00', '9:30', '10:00', '10:30'];
+  const hours = ['09:00:00', '10:00:00', '11:00:00', '12:00:00'];
+
+  test.each([
+    { name: 'quarter-hour rows', times: quarterHours, minutes: 15 },
+    { name: 'single-digit hours', times: halfHours, minutes: 30 },
+    { name: 'seconds included', times: hours, minutes: 60 },
+    { name: 'afternoon times', times: ['1:00 PM', '1:30 PM', '2:00 PM', '2:30 PM'], minutes: 30 },
+    { name: 'mixed formats', times: ['13:00', '1:30 PM', '14:00', '2:30 PM'], minutes: 30 },
+  ])('C1: $name', ({ times, minutes }) => {
+    expect(describeIntervals(rows({ '2024-01-08': times, '2024-01-09': times })))
+      .toEqual({ minutes, perDay: 4 });
+  });
+
+  test.each([
+    { times: quarterHours, minutes: 15 },
+    { times: ['09:00', '09:30', '10:00', '10:30'], minutes: 30 },
+    { times: hours, minutes: 60 },
+  ])('C1: a missing interval changes the daily average, not the $minutes minutes', ({ times, minutes }) => {
+    const withoutThird = times.filter((_, index) => index !== 2);
+
+    expect(describeIntervals(rows({ '2024-01-08': times, '2024-01-09': withoutThird })))
+      .toEqual({ minutes, perDay: 3.5 });
+  });
+
+  test.each(['09:00', '9:00:00'])('C1: two queues in one interval (09:00 and %s) count as one', (second) => {
+    const day = (date: string): HistoricalData[] => [
+      { campaign_id: 1, date, interval_start: '09:00', volume: 20, aht: 300 },
+      { campaign_id: 1, date, interval_start: second, volume: 40, aht: 300 },
+      { campaign_id: 1, date, interval_start: '09:30', volume: 30, aht: 300 },
+      { campaign_id: 1, date, interval_start: '10:00', volume: 30, aht: 300 },
+    ];
+
+    expect(describeIntervals([...day('2024-01-08'), ...day('2024-01-09')]))
+      .toEqual({ minutes: 30, perDay: 3 });
+  });
+
+  test.each<{ name: string; starts: Record<string, Array<string | undefined>> }>([
+    { name: 'no history', starts: {} },
+    { name: 'no start times', starts: { '2024-01-08': [undefined], '2024-01-09': [undefined], '2024-01-10': [undefined] } },
+    { name: 'midnight daily totals', starts: { '2024-01-08': ['00:00'], '2024-01-09': ['00:00'], '2024-01-10': ['00:00'] } },
+    { name: 'differing daily timestamps', starts: { '2024-01-08': ['09:00'], '2024-01-09': ['09:30'], '2024-01-10': ['10:00'] } },
+    { name: 'a repeated single interval', starts: { '2024-01-08': ['09:00', '09:00'], '2024-01-09': ['09:00', '09:00'], '2024-01-10': ['09:00', '09:00'] } },
+    { name: 'an unsupported spacing', starts: { '2024-01-08': ['09:00', '09:20', '09:40', '10:00'] } },
+    { name: 'invalid text', starts: { '2024-01-08': ['morning', 'afternoon'] } },
+    { name: 'out-of-range hours', starts: { '2024-01-08': ['25:00', '25:30', '26:00'] } },
+  ])('C2: null for $name', ({ starts }) => {
+    expect(describeIntervals(rows(starts))).toBeNull();
+  });
+
+  test.each([
+    { name: 'four-digit text', input: '0900', canonical: '09:00', next: '09:30' },
+    { name: 'three-digit text', input: '900', canonical: '09:00', next: '09:30' },
+    { name: 'numeric 900', input: 900, canonical: '09:00', next: '09:30' },
+    { name: 'midnight text', input: '0000', canonical: '00:00', next: '00:30' },
+    { name: 'numeric midnight', input: 0, canonical: '00:00', next: '00:30' },
+    { name: 'numeric 30', input: 30, canonical: '00:30', next: '01:00' },
+    {
+      name: 'ISO timestamp',
+      input: '2025-01-20T09:00:00Z',
+      canonical: '09:00',
+      next: '09:30',
+    },
+    {
+      name: 'space-separated timestamp',
+      input: '2025-01-20 09:00',
+      canonical: '09:00',
+      next: '09:30',
+    },
+    {
+      name: 'day-first timestamp with PM',
+      input: '20/01/2025 9:00 PM',
+      canonical: '21:00',
+      next: '21:30',
+    },
+    {
+      name: 'colon-separated range',
+      input: '09:00 - 09:30',
+      canonical: '09:00',
+      next: '09:30',
+    },
+    {
+      name: 'compact range',
+      input: '0900-0930',
+      canonical: '09:00',
+      next: '09:30',
+    },
+  ])('N6: $name represents $canonical', ({ input, canonical, next }) => {
+    // SQLite can return a number despite the declared text type.
+    const start = input as unknown as string;
+
+    // The supplied value must be usable on its own with a known neighbour.
+    expect(describeIntervals(rows({
+      '2025-01-20': [start, next],
+    }))).toEqual({ minutes: 30, perDay: 2 });
+
+    // It must also coincide with the equivalent ordinary clock time.
+    expect(describeIntervals(rows({
+      '2025-01-20': [start, canonical, next],
+    }))).toEqual({ minutes: 30, perDay: 2 });
+  });
+
+  test('N6: one stray quarter-hour does not shorten half-hourly history', () => {
+    const times = [
+      '09:00', '09:15', '09:30', '10:00', '10:30', '11:00', '11:30',
+    ];
+
+    // Two gaps of 15 minutes and four gaps of 30 minutes.
+    expect(describeIntervals(rows({
+      '2025-01-20': times,
+    }))).toEqual({ minutes: 30, perDay: 7 });
+  });
+
+  test('N6: the most common spacing can be longer than both shorter spacings', () => {
+    const times = [
+      '08:00', '08:15', '08:45', '09:45',
+      '10:00', '10:30', '11:30', '12:30',
+    ];
+
+    // Two gaps of 15, two of 30 and three of 60.
+    // The minimum is 15, the median is 30 and the mode is 60.
+    expect(describeIntervals(rows({
+      '2025-01-20': times,
+    }))).toEqual({ minutes: 60, perDay: 8 });
+  });
+
+  test('N6: neighbouring starts are compared within each day', () => {
+    expect(describeIntervals(rows({
+      '2025-01-20': ['23:00', '23:30'],
+      '2025-01-21': ['00:00', '00:30'],
+      '2025-01-22': ['09:00', '09:30'],
+    }))).toEqual({ minutes: 30, perDay: 2 });
+  });
+
+  test.each([
+    { name: 'hour above 23', times: ['25:00', '25:30', '26:00'] },
+    { name: 'minute above 59', times: ['09:75', '10:75', '11:75'] },
+    { name: 'non-time text', times: ['abc', 'def', 'ghi'] },
+    { name: 'six-digit text', times: ['123456', '130456', '133456'] },
+    {
+      name: 'all four invalid examples',
+      times: ['25:00', '09:75', 'abc', '123456'],
+    },
+  ])('N6: $name cannot establish intervals', ({ times }) => {
+    expect(describeIntervals(rows({
+      '2025-01-20': times,
+    }))).toBeNull();
   });
 });

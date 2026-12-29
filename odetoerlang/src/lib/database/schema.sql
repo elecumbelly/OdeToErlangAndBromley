@@ -7,15 +7,15 @@
 -- ============================================================================
 
 -- Schema version tracking for database migrations
--- Version 1: Initial schema (v0.1.0)
+-- Version 4: Full schema including scheduling and soft-delete support
 CREATE TABLE IF NOT EXISTS schema_version (
   version INTEGER PRIMARY KEY,
   applied_at DATETIME DEFAULT CURRENT_TIMESTAMP,
   description TEXT
 );
 
--- Insert version 1 if not exists
-INSERT OR IGNORE INTO schema_version (version, description) VALUES (1, 'Initial schema - WFM Ready Reckoner');
+-- A database created from this file already contains every migration through v4.
+INSERT OR IGNORE INTO schema_version (version, description) VALUES (4, 'Full schema through soft-delete and scheduling support');
 
 -- ============================================================================
 -- STAFF & ORGANISATION (6 tables)

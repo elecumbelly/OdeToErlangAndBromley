@@ -60,7 +60,7 @@ This file is a human-readable overview. For exact DDL (columns, constraints, ind
 ## Notes
 
 - Database initialization and persistence are handled in-browser; there is no server-side database.
-- If you change `schema.sql`, update the migration logic and bump `CURRENT_SCHEMA_VERSION`.
+- If you change `schema.sql`, update the migration logic, bump `CURRENT_SCHEMA_VERSION` and give the version label at the top of `schema.sql` the same number.
 
 ### Soft delete (v4)
 - `Scenarios` and `CalendarEvents` carry a nullable `deleted_at` timestamp. Active-row queries must include `WHERE deleted_at IS NULL`. Rows are never hard-deleted by user-initiated flows.
