@@ -441,7 +441,7 @@ Avg SL: 83.2%
 ```
 
 **Sanity Checks:**
-- **Rows Saved:** Should match the rows in the file (48 rows = 1 day at 30-min intervals); rows already stored are skipped
+- **Rows Saved:** Should match the rows in the file (48 rows = 1 day at 30-min intervals); rows without a readable date are left out and rows already stored are skipped
 - **Total Volume:** Sum of all intervals (verify against ACD totals)
 - **Avg AHT:** Average of all rows, should be realistic (typically 180-600 seconds for voice)
 - **Avg SL:** Should be in reasonable range (60-95%)

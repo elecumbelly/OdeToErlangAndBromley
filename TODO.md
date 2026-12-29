@@ -14,7 +14,13 @@ Found on 2026-12-29:
 - A save that fails, for example because the storage is full, only shows in the browser's console. The import still says "Data Saved to Database!".
 - A stored database that can't be read gives "DB ERROR" on every visit until a good backup is restored on the Export screen. A backup with an unknown version number is accepted.
 - If no day in a file is above 12, dates like 03/04/2025 are read as month first.
-- Numbers with a space or a point as thousands separator (2 400 or 2.400) are read as 2. With a decimal comma, 245,333 is read as 245333, also in files separated by semicolons.
+- Numbers with a space or a point as thousands separator (2 400 or 2.400) are read as 2 and 2.4. With a decimal comma, 245,333 is read as 245333, also in files separated by semicolons.
+- One row with a readable but wrong date more than four weeks after the last real day (2052-03-02) leaves the forecast with "More history needed for a trustworthy forecast", because only the days after the last long gap count. The message doesn't mention the odd date; it only appears as the end date in "Analyzing … records from … to …".
+- The message about rows left out for their date shows the first such cell as it is, so `""` if it is empty.
+- A quote that is opened in a file and never closed takes in all rows after it. In a date cell the message above shows that whole text; in another cell those rows are lost without a message.
+- Days filled in for the forecast also count in its hold-out tests, so in a short history with missing days the error shown is too small. In trials with made-up data, 8 days missing in a year made no difference; about four weeks missing in twelve made 3.9% of 6.6%. If all days tested have a volume of 0, WAPE shows 0%.
+- Answered Calls are stored as the number of agents (`actual_agents`) if there is no agents column, or its cell is empty or 0. No screen uses that number yet.
+- After the planning guide is opened by keyboard, its buttons come before the button that opened it, so they are reached with Shift+Tab.
 - While "Sync with assumptions" is on, which is the default, a typed handling time goes back to the campaign's default as soon as the calculator is opened again.
 - `autoSelectMethod`, `forecastWithMovingAverage`, `forecastWithExponentialSmoothing` and `forecastWithRegression` in `advancedForecasting.ts` are no longer used by any screen.
 - A row that is repeated within one file counts twice, without a message. Rows of a second queue with the same values as rows already in the campaign are skipped; the message only gives their number.
