@@ -130,7 +130,7 @@ export function MetricCard({
   return (
     <div
       className={cn(
-        'rounded-lg bg-bg-surface border p-4 transition-all duration-fast',
+        'border-t-2 border-x border-b bg-bg-surface p-4 transition-all duration-fast',
         statusBorderStyles[status],
         glow && glowStyles[status],
         className

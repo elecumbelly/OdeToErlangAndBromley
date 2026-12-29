@@ -31,7 +31,7 @@ We welcome contributions! Here is how to get started.
 -   **Documentation:** Update `docs/FORMULAS.md` if you change the math.
 
 ### Database
--   **Schema:** Modify `src/lib/database/schema.sql` and bump `CURRENT_SCHEMA_VERSION` in `initDatabase.ts`.
+-   **Schema:** Modify `src/lib/database/schema.sql`, bump `CURRENT_SCHEMA_VERSION` in `initDatabase.ts` and give the version label at the top of `schema.sql` the same number. If the two differ, saved databases can't be opened.
 -   **Engine:** After updating `sql.js`, copy `node_modules/sql.js/dist/sql-wasm-browser.wasm` to `public/`. If the two don't match, the front page still looks normal, but the advanced planner has no database. The end-to-end tests catch it; the unit tests don't.
 -   **Access:** Use the per-domain modules under `src/lib/database/dataAccess/` (re-exported via `dataAccess.ts`). **Do not** write raw SQL in UI components. Shared helpers (`execToArray`, `getScalar`, `buildUpdateClause`) live in `dataAccess/_shared.ts`.
 

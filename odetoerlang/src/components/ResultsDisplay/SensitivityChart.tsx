@@ -46,7 +46,7 @@ export const SensitivityChart = memo(() => {
         <p className="text-sm text-text-muted">Centered on required agents</p>
       </div>
       <div className="h-56">
-        <ResponsiveContainer>
+        <ResponsiveContainer minWidth={0} initialDimension={{ width: 320, height: 224 }}>
           <LineChart data={sensitivityData} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
             <XAxis dataKey="agents" stroke="var(--text-muted)" fontSize={12} />
             <YAxis stroke="var(--text-muted)" fontSize={12} domain={[0, 100]} />

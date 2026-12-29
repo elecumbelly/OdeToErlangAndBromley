@@ -29,10 +29,13 @@ export interface HistoricalData {
   created_at?: string;
 }
 
-/** Batch insert inside a transaction; rolls back on any failure. */
-export function saveHistoricalDataBatch(data: HistoricalData[]): void {
+/**
+ * Batch insert inside a transaction; rolls back on any failure. Rows that an earlier
+ * import already stored are skipped. Returns the number of rows stored.
+ */
+export function saveHistoricalDataBatch(data: HistoricalData[]): number {
   const db = getDatabase();
-  if (data.length === 0) return;
+  if (data.length === 0) return 0;
 
   db.exec('BEGIN TRANSACTION;');
   try {
@@ -61,8 +64,22 @@ export function saveHistoricalDataBatch(data: HistoricalData[]): void {
     });
 
     stmt.free();
+
+    // Compared in one go, and only once stored, because the engine turns 0900 into 900.
+    const columns = `campaign_id, date, ${[
+      'interval_start', 'interval_end', 'aht', 'abandons', 'sla_achieved', 'asa', 'actual_fte', 'actual_agents',
+    ].map((column) => `IFNULL(${column}, '')`).join(', ')}, volume`;
+    db.run(
+      `DELETE FROM HistoricalData
+       WHERE import_batch_id = ?1
+         AND (${columns}) IN (SELECT ${columns} FROM HistoricalData WHERE import_batch_id IS NOT ?1)`,
+      [data[0]!.import_batch_id ?? null],
+    );
+    const stored = data.length - db.getRowsModified();
+
     db.exec('COMMIT;');
     saveDatabase();
+    return stored;
   } catch (error) {
     db.exec('ROLLBACK;');
     console.error('Failed to save historical data batch:', error);

@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { useCalculatorStore } from '../store/calculatorStore';
 import { useDatabaseStore } from '../store/databaseStore';
 import { toLocalDateString } from '../lib/dateUtils';
+import { describeIntervals, type IntervalPattern } from '../lib/forecasting/historicalAnalysis';
+import { useApplyDemand } from '../hooks/useApplyDemand';
 import { useCSVWorker } from '../hooks/useCSVWorker';
 import { useToast } from './ui/Toast';
-import { type HistoricalData, saveHistoricalDataBatch } from '../lib/database/dataAccess';
+import { type HistoricalData, getCampaigns, getClients, saveHistoricalDataBatch } from '../lib/database/dataAccess';
 import FileUploader from './Import/SubComponents/FileUploader';
 import ColumnMapper from './Import/SubComponents/ColumnMapper';
 import DataPreview from './Import/SubComponents/DataPreview';
@@ -48,8 +49,35 @@ const DEFAULT_MAPPINGS: ColumnMapping[] = [
   { field: 'threshold', label: 'SL Threshold', required: false, mappedTo: null, description: 'Service level threshold in seconds' }
 ];
 
-export default function SmartCSVImport() {
-  const setInput = useCalculatorStore((state) => state.setInput);
+/** The commas in `1,234,567` only group the digits. */
+function withoutThousandsSeparators(text: string): string {
+  return text.replace(/,(?=\d{3}(?!\d))/g, '');
+}
+
+/** The date as `YYYY-MM-DD`, with or without a time after it in the text; null if there is no such date. */
+function toIsoDate(text: string, dayFirst: boolean): string | null {
+  const [written] = text.trim().split(/[T ]/);
+  const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(written!);
+  const local = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(written!);
+  if (!iso && !local) return null;
+
+  const [year, month, day] = iso
+    ? iso.slice(1).map(Number)
+    : dayFirst
+      ? [local![3], local![2], local![1]].map(Number)
+      : [local![3], local![1], local![2]].map(Number);
+  // A date that doesn't exist, such as 31 February, rolls over into another month.
+  const date = new Date(year!, month! - 1, day);
+  const exists = date.getFullYear() === year && date.getMonth() === month! - 1 && date.getDate() === day;
+  return exists ? toLocalDateString(date) : null;
+}
+
+interface SmartCSVImportProps {
+  onOpenForecast?: (() => void) | undefined;
+}
+
+export default function SmartCSVImport({ onOpenForecast }: SmartCSVImportProps) {
+  const applyDemand = useApplyDemand();
   const { selectedCampaignId, refreshAll, addCampaign, addClient, selectCampaign } = useDatabaseStore();
   const { parseCSV, isLoading: isWorkerLoading, error: workerError } = useCSVWorker();
   const { addToast } = useToast();
@@ -58,10 +86,12 @@ export default function SmartCSVImport() {
   const [preview, setPreview] = useState<PreviewData | null>(null);
   const [mappings, setMappings] = useState<ColumnMapping[]>(DEFAULT_MAPPINGS);
   const [lastImportSummary, setLastImportSummary] = useState<{
-    intervals: number;
+    rows: number;
     totalVolume: number;
     avgAHT: number;
     avgSL: number;
+    dailyVolume: number;
+    intervals: IntervalPattern | null;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pastedText, setPastedText] = useState('');
@@ -134,23 +164,15 @@ export default function SmartCSVImport() {
       threshold: ['threshold', 'target seconds', 'sl threshold']
     };
 
-    setMappings(prev => {
-      const newMappings = [...prev];
-      newMappings.forEach(mapping => {
-        const rules = detectionRules[mapping.field];
-        if (!rules) return;
-
-        const matchedHeader = headers.find(header => {
-          const headerLower = header.toLowerCase().trim();
-          return rules.some(rule => headerLower.includes(rule.toLowerCase()));
-        });
-
-        if (matchedHeader) {
-          mapping.mappedTo = matchedHeader;
-        }
+    setMappings(DEFAULT_MAPPINGS.map(mapping => {
+      const matchedHeader = headers.find(header => {
+        const headerLower = header.toLowerCase().trim();
+        // "Average Handle Time" is a duration, not the time of an interval.
+        if (mapping.field.startsWith('interval_') && /avg|average|handle|talk|wait|hold|wrap|answer/.test(headerLower)) return false;
+        return detectionRules[mapping.field]?.some(rule => headerLower.includes(rule));
       });
-      return newMappings;
-    });
+      return { ...mapping, mappedTo: matchedHeader ?? null };
+    }));
   };
 
   const handleMappingChange = (field: string, header: string | null) => {
@@ -180,7 +202,7 @@ export default function SmartCSVImport() {
       }
     }
 
-    const num = parseFloat(str);
+    const num = parseFloat(withoutThousandsSeparators(str));
     return isNaN(num) ? 0 : num;
   };
 
@@ -189,7 +211,7 @@ export default function SmartCSVImport() {
     if (!value) return 0;
 
     const str = value.toString().trim();
-    const cleaned = str.replace(/%/g, '').trim();
+    const cleaned = withoutThousandsSeparators(str.replace(/%/g, '')).trim();
     const num = parseFloat(cleaned);
     return isNaN(num) ? 0 : num;
   };
@@ -238,19 +260,47 @@ export default function SmartCSVImport() {
       return;
     }
 
+    const unmappedRequired = mappings.filter(m => m.required && !m.mappedTo);
+    if (unmappedRequired.length > 0) {
+      const message = `Required fields not mapped: ${unmappedRequired.map(m => m.label).join(', ')}`;
+      setError(message);
+      addToast(message, 'warning');
+      return;
+    }
+
+    const headers = parsedData[0] as string[];
+    const filledRows = (parsedData.slice(1) as (string | number | null | undefined)[][])
+      .filter(row => row.some(cell => cell && cell.toString().trim() !== ''));
+    const dateColumn = headers.indexOf(mappings.find(m => m.field === 'date')?.mappedTo ?? '');
+    const dateText = (row: (string | number | null | undefined)[]) => String(row[dateColumn] ?? '');
+    // 03/04/2025 can be read both ways: one date that only works day first settles it for the whole file.
+    const dayFirst = filledRows.some(row => !toIsoDate(dateText(row), false) && toIsoDate(dateText(row), true));
+    const dataRows = filledRows.filter(row => toIsoDate(dateText(row), dayFirst));
+
+    if (dataRows.length === 0) {
+      const message = 'No row has a date that can be read. Dates can look like 2025-01-20, 01/20/2025 or 20/01/2025.';
+      setError(message);
+      addToast(message, 'warning');
+      return;
+    }
+
     let targetCampaignId = selectedCampaignId;
 
     // Auto-create campaign if none selected
     if (targetCampaignId === null) {
       try {
         addToast('Auto-creating default campaign...', 'info');
-        // Ensure a default client exists
-        let clientId = 1; // Default fallback
-        const newClientId = addClient('Default Client');
-        if (newClientId > 0) clientId = newClientId;
+        const clientId = getClients(false, 10000).data.find(c => c.client_name === 'Default Client')?.id
+          ?? addClient('Default Client');
+
+        // Names are unique, and those of earlier visits are still there.
+        const names = new Set(getCampaigns(false).map(c => c.campaign_name));
+        let number = 1;
+        while (names.has(`Imported Campaign ${number}`)) number++;
+        const campaignName = `Imported Campaign ${number}`;
 
         const newCampaignId = addCampaign({
-          campaign_name: 'Imported Campaign 1',
+          campaign_name: campaignName,
           client_id: clientId,
           channel_type: 'Voice',
           start_date: toLocalDateString(),
@@ -264,7 +314,7 @@ export default function SmartCSVImport() {
         if (newCampaignId > 0) {
           targetCampaignId = newCampaignId;
           selectCampaign(newCampaignId);
-          addToast('Created and selected "Imported Campaign 1"', 'success');
+          addToast(`Created and selected "${campaignName}"`, 'success');
         } else {
           throw new Error('Failed to create default campaign');
         }
@@ -276,26 +326,15 @@ export default function SmartCSVImport() {
       }
     }
 
-    const unmappedRequired = mappings.filter(m => m.required && !m.mappedTo);
-    if (unmappedRequired.length > 0) {
-      const message = `Required fields not mapped: ${unmappedRequired.map(m => m.label).join(', ')}`;
-      setError(message);
-      addToast(message, 'warning');
-      return;
-    }
-
     try {
-      const headers = parsedData[0] as string[];
-      const dataRows = parsedData.slice(1) as (string | number | null | undefined)[][];
       const importBatchId = Date.now();
 
       const historicalDataToSave: HistoricalData[] = dataRows
-        .filter(row => row.some(cell => cell && cell.toString().trim() !== ''))
-        .map((row, index) => {
+        .map((row) => {
           const rowData: Partial<HistoricalData> = {
             import_batch_id: importBatchId,
             campaign_id: targetCampaignId as number, // Safe assertion now
-            date: toLocalDateString(),
+            date: toIsoDate(dateText(row), dayFirst)!,
           };
 
           let volume = 0;
@@ -309,7 +348,7 @@ export default function SmartCSVImport() {
 
             const value = row[columnIndex];
             const valueStr = value != null ? String(value) : '';
-            const valueNum = typeof value === 'number' ? value : parseFloat(valueStr) || 0;
+            const valueNum = typeof value === 'number' ? value : parseFloat(withoutThousandsSeparators(valueStr)) || 0;
 
             switch (mapping.field) {
               case 'volume': volume = valueNum; rowData.volume = valueNum; break;
@@ -323,39 +362,6 @@ export default function SmartCSVImport() {
               case 'asa': rowData.asa = parseTimeToSeconds(valueStr || valueNum); break;
               case 'actual_agents': rowData.actual_agents = valueNum; break;
               case 'actual_fte': rowData.actual_fte = valueNum; break;
-              case 'date': {
-                let parsedDate: string | null = null;
-                if (valueStr.match(/^\d{4}-\d{2}-\d{2}$/)) {
-                  // ISO: YYYY-MM-DD
-                  parsedDate = valueStr;
-                } else if (valueStr.match(/^\d{1,2}\/\d{1,2}\/\d{4}$/)) {
-                  // MM/DD/YYYY (Avaya, US-style)
-                  const [mm, dd, yyyy] = valueStr.split('/');
-                  parsedDate = `${yyyy}-${mm!.padStart(2, '0')}-${dd!.padStart(2, '0')}`;
-                } else if (valueStr.match(/^\d{1,2}-\d{1,2}-\d{4}$/)) {
-                  // MM-DD-YYYY
-                  const [mm, dd, yyyy] = valueStr.split('-');
-                  parsedDate = `${yyyy}-${mm!.padStart(2, '0')}-${dd!.padStart(2, '0')}`;
-                }
-                // Validate date is real (rejects Feb 31, Apr 31, etc.)
-                if (parsedDate) {
-                  const [yStr, mStr, dStr] = parsedDate.split('-');
-                  const testDate = new Date(Number(yStr), Number(mStr) - 1, Number(dStr));
-                  if (
-                    testDate.getFullYear() !== Number(yStr) ||
-                    testDate.getMonth() + 1 !== Number(mStr) ||
-                    testDate.getDate() !== Number(dStr)
-                  ) {
-                    parsedDate = null;
-                  }
-                }
-                if (parsedDate) {
-                  rowData.date = parsedDate;
-                } else if (index === 0) {
-                  addToast(`Unrecognised date format "${valueStr}". Rows without valid dates will use today's date.`, 'warning');
-                }
-                break;
-              }
               case 'interval_start': rowData.interval_start = valueStr; break;
               case 'interval_end': rowData.interval_end = valueStr; break;
             }
@@ -368,8 +374,16 @@ export default function SmartCSVImport() {
           return rowData as HistoricalData;
         });
 
-      saveHistoricalDataBatch(historicalDataToSave);
-      addToast(`Successfully imported ${historicalDataToSave.length} records!`, 'success');
+      const stored = saveHistoricalDataBatch(historicalDataToSave);
+      const skipped = historicalDataToSave.length - stored;
+      addToast(
+        `Successfully imported ${stored} records!${skipped > 0 ? ` ${skipped} were already stored and have been skipped.` : ''}`,
+        'success',
+      );
+      const undated = filledRows.filter(row => !toIsoDate(dateText(row), dayFirst));
+      if (undated.length > 0) {
+        addToast(`Rows left out without a readable date: ${undated.length}, for example "${dateText(undated[0]!)}".`, 'warning', 10000);
+      }
       setError(null);
 
       const totalVolume = historicalDataToSave.reduce((sum, row) => sum + (row.volume || 0), 0);
@@ -379,10 +393,12 @@ export default function SmartCSVImport() {
       const validRowsForSL = historicalDataToSave.filter(row => row.sla_achieved !== undefined);
 
       setLastImportSummary({
-        intervals: historicalDataToSave.length,
+        rows: stored,
         totalVolume,
         avgAHT: validRowsForAHT.length > 0 ? Math.round(totalAHT / validRowsForAHT.length) : 0,
         avgSL: validRowsForSL.length > 0 ? parseFloat((totalSL / validRowsForSL.length).toFixed(1)) : 0,
+        dailyVolume: totalVolume / new Set(historicalDataToSave.map(row => row.date)).size,
+        intervals: describeIntervals(historicalDataToSave),
       });
 
       refreshAll();
@@ -400,18 +416,7 @@ export default function SmartCSVImport() {
       return;
     }
 
-    const avgVolume = lastImportSummary.intervals > 0 
-      ? Math.round(lastImportSummary.totalVolume / lastImportSummary.intervals) 
-      : 0;
-
-    setInput('volume', avgVolume > 0 ? avgVolume : lastImportSummary.totalVolume);
-    setInput('aht', lastImportSummary.avgAHT > 0 ? lastImportSummary.avgAHT : 240);
-
-    addToast(
-      `Applied: ${avgVolume} contacts, ${lastImportSummary.avgAHT}s AHT. Switch to Calculator tab.`,
-      'success',
-      5000
-    );
+    applyDemand(lastImportSummary.dailyVolume, lastImportSummary.avgAHT, lastImportSummary.intervals);
   };
 
   const displayError = error || workerError;
@@ -505,6 +510,7 @@ export default function SmartCSVImport() {
         <ImportSummary 
           summary={lastImportSummary} 
           onApply={applyToCalculator} 
+          onOpenForecast={onOpenForecast}
         />
       )}
     </div>

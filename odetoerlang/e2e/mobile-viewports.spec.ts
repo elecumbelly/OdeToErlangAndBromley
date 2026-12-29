@@ -19,6 +19,32 @@ async function assertNoDbError(page: Page) {
   await expect(page.getByText(/DB ERROR/)).not.toBeVisible()
 }
 
+async function openHub(page: Page, hub: string) {
+  const mobileSectionPicker = page.getByLabel('Choose section')
+  if (await mobileSectionPicker.isVisible()) {
+    await mobileSectionPicker.selectOption({ label: hub })
+    return
+  }
+
+  await page.getByRole('button', { name: new RegExp(hub) }).click()
+}
+
+test('mode toggle stays anchored when advanced-only controls appear', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('/')
+
+  const toggle = page.getByTestId('mode-toggle')
+  const before = await toggle.boundingBox()
+  expect(before).not.toBeNull()
+
+  await page.getByRole('button', { name: 'Advanced', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Math Model' })).toBeVisible()
+  const after = await toggle.boundingBox()
+  expect(after).not.toBeNull()
+  expect(Math.abs(after!.x - before!.x)).toBeLessThanOrEqual(1)
+  expect(Math.abs(after!.y - before!.y)).toBeLessThanOrEqual(1)
+})
+
 for (const { name, size } of VIEWPORTS) {
   test.describe(`viewport ${name}`, () => {
     test.use({ viewport: size })
@@ -38,13 +64,29 @@ for (const { name, size } of VIEWPORTS) {
       await expect(page.getByRole('heading', { name: 'Results' }).first()).toBeVisible()
       await assertNoDbError(page)
       await assertNoHorizontalOverflow(page, 'advanced calculator')
+
+      if (size.width < 640) {
+        const sectionPicker = page.getByLabel('Choose section')
+        const toolPicker = page.getByLabel('Choose tool')
+        await expect(sectionPicker).toBeVisible()
+        await expect(toolPicker).toBeVisible()
+
+        const sectionBox = await sectionPicker.boundingBox()
+        const toolBox = await toolPicker.boundingBox()
+        expect(sectionBox?.height).toBeGreaterThanOrEqual(44)
+        expect(toolBox?.height).toBeGreaterThanOrEqual(44)
+
+        await sectionPicker.selectOption({ label: 'Data' })
+        await expect(toolPicker).toHaveValue('import')
+        await expect(page.getByRole('heading', { name: 'Universal CSV Importer' })).toBeVisible()
+      }
     })
 
     test('dashboard renders without horizontal overflow', async ({ page }) => {
       await page.goto('/')
       await page.getByRole('button', { name: 'Open advanced planner' }).click()
-      // Advanced mode lands on the Dashboard (📊 Command group) by default
-      await page.getByRole('button', { name: /📊\s*Command/ }).click()
+      // Advanced mode lands on the Command overview by default.
+      await openHub(page, 'Command')
       // Wait for the lazy-loaded Dashboard to mount (the lazy chunk takes a moment)
       await page.waitForLoadState('networkidle')
       await assertNoDbError(page)

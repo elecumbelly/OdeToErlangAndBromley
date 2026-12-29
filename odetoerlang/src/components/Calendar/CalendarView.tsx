@@ -111,7 +111,7 @@ export default function CalendarView() {
       {/* FullCalendar wrapper - Needs light theme for standard CSS or custom overrides. 
           For speed, I'm setting bg-white and text-black on the container to ensure readability 
           if FullCalendar styles assume light background. */}
-      <div className="flex-1 bg-white text-black rounded-lg overflow-hidden p-2 shadow-inner">
+      <div className="flex-1 bg-white text-black [&_a]:text-black! rounded-lg overflow-hidden p-2 shadow-inner">
         <FullCalendar
           plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
           initialView="dayGridMonth"

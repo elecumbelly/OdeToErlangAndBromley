@@ -10,7 +10,7 @@ test('CSV export triggers a download', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Results' }).first()).toBeVisible()
 
   // Navigate to the Data hub group → Export sub-tab
-  await page.getByRole('button', { name: /📥\s*Data/ }).click()
+  await page.getByRole('button', { name: /Data/ }).click()
   const exportSubTab = page.getByRole('tab', { name: /Export/i })
   if (await exportSubTab.count() > 0) {
     await exportSubTab.first().click()
@@ -28,7 +28,7 @@ test('DB backup triggers a sqlite download', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Open advanced planner' }).click()
 
-  await page.getByRole('button', { name: /📥\s*Data/ }).click()
+  await page.getByRole('button', { name: /Data/ }).click()
   const exportSubTab = page.getByRole('tab', { name: /Export/i })
   if (await exportSubTab.count() > 0) {
     await exportSubTab.first().click()

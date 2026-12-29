@@ -154,7 +154,7 @@ export default function ScenarioComparison() {
             </button>
             <button
               onClick={calculateAll}
-              className="px-4 py-2 bg-purple text-bg-base rounded-lg text-sm font-medium hover:bg-purple/90 shadow-glow-purple"
+              className="px-4 py-2 bg-cyan text-bg-base rounded-lg text-sm font-medium hover:bg-cyan/90 shadow-glow-cyan"
             >
               Run Comparison
             </button>
@@ -266,7 +266,7 @@ export default function ScenarioComparison() {
             <div className="bg-bg-elevated/30 border border-border-subtle rounded-xl p-5">
               <h3 className="text-base font-bold text-text-primary mb-4">FTE Requirements</h3>
               <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 320, height: 256 }}>
                   <BarChart data={chartData}>
                     <CartesianGrid strokeDasharray="3 3" stroke={CHART_THEME.grid} vertical={false} />
                     <XAxis dataKey="name" stroke={CHART_THEME.text} fontSize={11} />
@@ -284,7 +284,7 @@ export default function ScenarioComparison() {
             <div className="bg-bg-elevated/30 border border-border-subtle rounded-xl p-5">
               <h3 className="text-base font-bold text-text-primary mb-4">Service Level Impact</h3>
               <div className="h-64">
-                <ResponsiveContainer width="100%" height="100%">
+                <ResponsiveContainer width="100%" height="100%" minWidth={0} initialDimension={{ width: 320, height: 256 }}>
                   <BarChart data={chartData}>
                     <CartesianGrid strokeDasharray="3 3" stroke={CHART_THEME.grid} vertical={false} />
                     <XAxis dataKey="name" stroke={CHART_THEME.text} fontSize={11} />

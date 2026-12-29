@@ -38,7 +38,11 @@ export async function initDatabase(): Promise<Database> {
 
       return db;
     } catch (error) {
-      console.warn('⚠️ Failed to load saved database, creating new one:', error);
+      db = null;
+      throw new Error(
+        'The saved database could not be opened or migrated. Your stored data was left untouched.',
+        { cause: error },
+      );
     }
   }
 
@@ -68,13 +72,23 @@ function runMigrationInTransaction(targetVersion: number, sql: string, descripti
   if (!db) throw new Error('Database not initialized');
   db.exec('BEGIN TRANSACTION');
   try {
-    db.exec(sql);
+    if (sql.trim()) db.exec(sql);
     db.exec(`INSERT OR REPLACE INTO schema_version (version, description) VALUES (${targetVersion}, '${description.replace(/'/g, "''")}')`);
     db.exec('COMMIT');
   } catch (err) {
     try { db.exec('ROLLBACK'); } catch { /* swallow rollback failure to expose real error */ }
     throw err;
   }
+}
+
+function hasColumn(tableName: string, columnName: string): boolean {
+  if (!db) return false;
+  if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(tableName)) {
+    throw new Error(`Invalid table name: ${tableName}`);
+  }
+
+  const result = db.exec(`PRAGMA table_info(${tableName})`);
+  return result[0]?.values.some((row) => row[1] === columnName) ?? false;
 }
 
 /**
@@ -133,7 +147,9 @@ async function runMigrations(): Promise<void> {
     if (currentVersion < 2) {
       runMigrationInTransaction(
         2,
-        `ALTER TABLE Scenarios ADD COLUMN erlang_model TEXT DEFAULT 'C'`,
+        hasColumn('Scenarios', 'erlang_model')
+          ? ''
+          : `ALTER TABLE Scenarios ADD COLUMN erlang_model TEXT DEFAULT 'C'`,
         'Add erlang_model column to Scenarios',
       );
     }
@@ -309,12 +325,22 @@ async function runMigrations(): Promise<void> {
 
     // Migration 3 → 4: Soft-delete columns + comparison_group + composite indexes
     if (currentVersion < 4) {
+      const scenarioDeletedAt = hasColumn('Scenarios', 'deleted_at')
+        ? ''
+        : 'ALTER TABLE Scenarios ADD COLUMN deleted_at DATETIME NULL;';
+      const comparisonGroup = hasColumn('Scenarios', 'comparison_group')
+        ? ''
+        : 'ALTER TABLE Scenarios ADD COLUMN comparison_group TEXT NULL;';
+      const calendarDeletedAt = hasColumn('CalendarEvents', 'deleted_at')
+        ? ''
+        : 'ALTER TABLE CalendarEvents ADD COLUMN deleted_at DATETIME NULL;';
+
       runMigrationInTransaction(
         4,
         `
-        ALTER TABLE Scenarios ADD COLUMN deleted_at DATETIME NULL;
-        ALTER TABLE Scenarios ADD COLUMN comparison_group TEXT NULL;
-        ALTER TABLE CalendarEvents ADD COLUMN deleted_at DATETIME NULL;
+        ${scenarioDeletedAt}
+        ${comparisonGroup}
+        ${calendarDeletedAt}
 
         CREATE INDEX IF NOT EXISTS idx_historical_campaign_date
           ON HistoricalData(campaign_id, date);
@@ -351,29 +377,37 @@ function createTables() {
 /**
  * Save database to IndexedDB (called after every write).
  *
- * Soft mutex: while a save is in flight, concurrent callers await the same
- * promise rather than racing on db.export(). Prevents corrupt snapshots
- * when a write fires during an in-progress export (e.g. user clicks "Export
- * .sqlite" while a calendar event is being saved).
+ * Only one save runs at a time: concurrent callers await the same promise
+ * rather than racing on db.export(). A change made while a save is running
+ * may be missing from that copy, so the save then stores once more before the
+ * promise resolves. A failed save is logged and doesn't stop later ones.
  */
 let saveInFlight: Promise<void> | null = null;
+let changedDuringSave = false;
+
+async function storeUntilUnchanged(): Promise<void> {
+  // Let saveDatabase() set saveInFlight first: an export that fails at once
+  // would otherwise clear it too early and block every later save.
+  await Promise.resolve();
+  try {
+    do {
+      changedDuringSave = false;
+      if (!db) return;
+      try {
+        await saveDatabaseBinary(db.export());
+      } catch (error) {
+        console.error('❌ Failed to save database:', error);
+      }
+    } while (changedDuringSave);
+  } finally {
+    saveInFlight = null;
+  }
+}
+
 export async function saveDatabase(): Promise<void> {
   if (!db) return;
-  if (saveInFlight) return saveInFlight;
-
-  saveInFlight = (async () => {
-    try {
-      // Capture db locally so a null-out elsewhere can't race us mid-export.
-      const local = db;
-      if (!local) return;
-      const data = local.export();
-      await saveDatabaseBinary(data);
-    } catch (error) {
-      console.error('❌ Failed to save database:', error);
-    } finally {
-      saveInFlight = null;
-    }
-  })();
+  if (saveInFlight) changedDuringSave = true;
+  else saveInFlight = storeUntilUnchanged();
   return saveInFlight;
 }
 

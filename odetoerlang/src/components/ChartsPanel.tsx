@@ -141,7 +141,7 @@ export default memo(function ChartsPanel() {
         <p className="text-sm text-text-secondary mb-4">
           Shows how service level improves with additional agents. The dashed line marks your target {inputs.targetSLPercent}%.
         </p>
-        <ResponsiveContainer width="100%" height={300}>
+        <ResponsiveContainer width="100%" height={300} minWidth={0} initialDimension={{ width: 640, height: 300 }}>
           <AreaChart data={serviceLevelData}>
             <CartesianGrid strokeDasharray="3 3" stroke={theme.grid} />
             <XAxis dataKey="agents" stroke={theme.axis} label={{ value: 'Number of Agents', position: 'insideBottom', offset: -5, fill: theme.axis }} />
@@ -177,7 +177,7 @@ export default memo(function ChartsPanel() {
           <p className="text-sm text-text-secondary mb-4">
             Agent occupancy decreases with more staff. Target: 85-90% for voice.
           </p>
-          <ResponsiveContainer width="100%" height={250}>
+          <ResponsiveContainer width="100%" height={250} minWidth={0} initialDimension={{ width: 320, height: 250 }}>
             <LineChart data={serviceLevelData}>
               <CartesianGrid strokeDasharray="3 3" stroke={theme.grid} />
               <XAxis dataKey="agents" stroke={theme.axis} />
@@ -202,7 +202,7 @@ export default memo(function ChartsPanel() {
           <p className="text-sm text-text-secondary mb-4">
             ASA decreases significantly with additional agents.
           </p>
-          <ResponsiveContainer width="100%" height={250}>
+          <ResponsiveContainer width="100%" height={250} minWidth={0} initialDimension={{ width: 320, height: 250 }}>
             <BarChart data={serviceLevelData}>
               <CartesianGrid strokeDasharray="3 3" stroke={theme.grid} />
               <XAxis dataKey="agents" stroke={theme.axis} />
@@ -220,7 +220,7 @@ export default memo(function ChartsPanel() {
         <p className="text-sm text-text-secondary mb-4">
           Annual staffing cost increases with service level. Find the optimal balance for your business.
         </p>
-        <ResponsiveContainer width="100%" height={300}>
+        <ResponsiveContainer width="100%" height={300} minWidth={0} initialDimension={{ width: 640, height: 300 }}>
           <LineChart data={costData}>
             <CartesianGrid strokeDasharray="3 3" stroke={theme.grid} />
             <XAxis dataKey="serviceLevel" stroke={theme.axis} label={{ value: 'Service Level (%)', position: 'insideBottom', offset: -5, fill: theme.axis }} />
@@ -262,7 +262,7 @@ export default memo(function ChartsPanel() {
         <p className="text-sm text-text-secondary mb-4">
           Simulated staffing requirements throughout the day based on typical volume patterns.
         </p>
-        <ResponsiveContainer width="100%" height={300}>
+        <ResponsiveContainer width="100%" height={300} minWidth={0} initialDimension={{ width: 640, height: 300 }}>
           <AreaChart data={intervalData}>
             <CartesianGrid strokeDasharray="3 3" stroke={theme.grid} />
             <XAxis dataKey="time" stroke={theme.axis} />

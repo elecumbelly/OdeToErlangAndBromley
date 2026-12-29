@@ -133,6 +133,7 @@ const StaffingModelPanel: React.FC = () => {
                     type="checkbox"
                     checked={shift.enabled}
                     onChange={() => handleShiftToggle(shift.hours)}
+                    aria-label={`${shift.hours}-hour shift enabled`}
                     className="h-5 w-5 bg-bg-surface border-border-subtle rounded text-green focus:ring-green/30 focus:ring-2 cursor-pointer"
                   />
                   <span className={`text-base font-semibold min-w-[4rem] ${shift.enabled ? 'text-text-primary' : 'text-text-muted'}`}>
@@ -145,6 +146,7 @@ const StaffingModelPanel: React.FC = () => {
                       value={shift.proportion}
                       onChange={(e) => handleProportionChange(shift.hours, e.target.value)}
                       disabled={!shift.enabled}
+                      aria-label={`${shift.hours}-hour shift percentage`}
                       className={`w-20 rounded-lg bg-bg-surface border text-base px-3 py-2 text-center tabular-nums transition-all ${
                         shift.enabled
                           ? 'border-border-subtle text-text-primary focus:outline-none focus:border-green focus:ring-1 focus:ring-green/20'

@@ -14,7 +14,7 @@ import {
 import { FormField } from './ui/FormField';
 
 const selectClass =
-  'mt-1 block w-full rounded-md bg-bg-surface border border-border-subtle text-text-primary text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-cyan/30 focus:border-cyan';
+  'mt-1 block min-h-[44px] w-full rounded-md bg-bg-surface border border-border-subtle text-text-primary text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-cyan/30 focus:border-cyan';
 const labelClass = 'block text-2xs font-semibold text-text-secondary uppercase tracking-widest';
 
 export default function MathModelSettings() {
@@ -128,16 +128,16 @@ export default function MathModelSettings() {
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="math-model" className={labelClass}>Model</label>
+                  <label htmlFor="math-model" className={labelClass}>Queue behaviour</label>
                   <select
                     id="math-model"
                     value={inputs.model}
                     onChange={(e) => updateInput('model', e.target.value)}
                     className={selectClass}
                   >
-                    <option value="B">Erlang B</option>
-                    <option value="C">Erlang C</option>
-                    <option value="A">Erlang A</option>
+                    <option value="C">Customers wait in a queue</option>
+                    <option value="A">Customers may abandon</option>
+                    <option value="B">No queue / fixed capacity</option>
                   </select>
                 </div>
                 <FormField

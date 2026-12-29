@@ -30,7 +30,7 @@ export default function ThemeToggle() {
   return (
     <button
       onClick={toggleTheme}
-      className="flex items-center gap-2 px-3 py-1.5 rounded-lg border transition-all duration-200"
+      className="flex min-h-[44px] items-center gap-2 rounded-lg border px-3 transition-all duration-200"
       style={{
         backgroundColor: theme === 'dark' ? '#111' : '#fff',
         borderColor: theme === 'dark' ? '#333' : '#ddd',

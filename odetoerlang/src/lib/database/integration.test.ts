@@ -1,6 +1,7 @@
 import { describe, test, expect, vi, beforeEach, beforeAll, afterAll } from 'vitest';
 import initSqlJs, { type Database } from 'sql.js';
 import type { SqlJsStatic } from 'sql.js';
+import schemaSql from './schema.sql?raw';
 
 /**
  * Database Integration Tests
@@ -127,6 +128,23 @@ beforeEach(() => {
 });
 
 describe('Integration - Schema Validation', () => {
+  test('the distributable schema is already at the current migrated version', () => {
+    const fullSchemaDb = new SQL.Database();
+
+    try {
+      fullSchemaDb.exec(schemaSql);
+
+      const version = fullSchemaDb.exec('SELECT MAX(version) FROM schema_version')[0]!.values[0]![0];
+      const scenarioColumns = fullSchemaDb.exec("PRAGMA table_info('Scenarios')")[0]!.values;
+      const erlangModelColumns = scenarioColumns.filter((column) => column[1] === 'erlang_model');
+
+      expect(version).toBe(4);
+      expect(erlangModelColumns).toHaveLength(1);
+    } finally {
+      fullSchemaDb.close();
+    }
+  });
+
   test('all required tables exist', () => {
     const tables = ['Clients', 'Sites', 'Campaigns', 'Scenarios', 'Assumptions', 'Forecasts', 'schema_version'];
 

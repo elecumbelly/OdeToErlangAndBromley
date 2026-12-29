@@ -50,7 +50,7 @@ These fields **must** be mapped for import to succeed:
 
 | Field | Description | Expected Data Type | Example Values |
 |-------|-------------|-------------------|----------------|
-| **Date** | Date of the interval | YYYY-MM-DD, MM/DD/YYYY, or MM-DD-YYYY | 2025-01-20, 01/20/2025, 01-20-2025 |
+| **Date** | Date of the interval | YYYY-MM-DD, MM/DD/YYYY or DD/MM/YYYY (also with `-`), with or without a time after it. Dates are read day first if the file holds one that only works that way, otherwise month first. | 2025-01-20, 01/20/2025, 20-01-2025, 2025-01-20T09:00:00Z |
 | **Call Volume** | Total incoming calls/contacts in interval | Integer | 100, 1523, 45 |
 | **Average Handle Time (AHT)** | Talk time + after-call work | Seconds or HH:MM:SS | 240, 00:04:00, 4:12 |
 
@@ -180,12 +180,13 @@ Percentages can be provided with or without the `%` symbol:
 125,650
 ```
 
-**Note:** Commas are removed during parsing.
+**Note:** A comma followed by exactly three digits is read as a thousands separator and removed. Write decimals with a point: `245,333` is read as 245333.
 
 ### Empty Values
 
 - **Empty cells** are treated as `0`
 - **Entire empty rows** are filtered out
+- **Rows without a readable date**, such as totals at the end, are left out, with a message
 - **Partial empty rows** are processed (missing values default to `0`)
 
 ---
@@ -260,6 +261,7 @@ Timestamp,QueueName,ContactsOffered,ContactsAnswered,ContactsAbandoned,ServiceLe
 ```
 
 **Mapping:**
+- "Timestamp" → Date and Interval Start (choose Date and Average Handle Time by hand)
 - "ContactsOffered" → Call Volume
 - "ContactsAnswered" → Answered Calls
 - "ContactsAbandoned" → Abandoned Calls
@@ -430,28 +432,24 @@ Before importing, verify:
 After successful import, check the summary:
 
 ```
-✓ Data Imported Successfully!
+Data Saved to Database!
 
-Intervals: 48
-Total Volume: 52,450
+Rows Saved: 48
+Total Volume: 52450
 Avg AHT: 245s
 Avg SL: 83.2%
 ```
 
 **Sanity Checks:**
-- **Intervals:** Should match expected count (48 intervals = 1 day at 30-min intervals)
+- **Rows Saved:** Should match the rows in the file (48 rows = 1 day at 30-min intervals); rows already stored are skipped
 - **Total Volume:** Sum of all intervals (verify against ACD totals)
-- **Avg AHT:** Weighted average should be realistic (typically 180-600 seconds for voice)
+- **Avg AHT:** Average of all rows, should be realistic (typically 180-600 seconds for voice)
 - **Avg SL:** Should be in reasonable range (60-95%)
 
-### Apply to Calculator
+### Use the Data
 
-Click **"Apply to Calculator"** button to:
-- Calculate aggregated volume
-- Compute weighted average AHT
-- Update calculator inputs with imported data
-
-**Note:** Currently, import populates summary statistics only. Future versions will allow interval-by-interval staffing calculations.
+- **"Backtest and build a forecast"** opens the forecast for the imported campaign.
+- **"Use average in calculator"** passes on one average interval and the average handling time. The interval length comes from the data if its start times are 15, 30 or 60 minutes apart; otherwise the daily average is spread evenly over the Hours/Day set in the calculator. Busier intervals need more people than the average one.
 
 ---
 

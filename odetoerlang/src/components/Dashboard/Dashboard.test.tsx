@@ -40,8 +40,8 @@ vi.mock('../../store/calculatorStore', () => ({
     },
     results: {
       requiredAgents: 50,
-      serviceLevel: 0.85,
-      occupancy: 0.75,
+      serviceLevel: 85,
+      occupancy: 75,
       canAchieveTarget: true,
     },
   })),
@@ -65,6 +65,7 @@ describe('Dashboard Component', () => {
     expect(screen.getByText('50.00')).toBeInTheDocument();
     // Check for SL (formatted with 1 decimal as specified in props)
     expect(screen.getByText('85.0')).toBeInTheDocument();
+    expect(screen.getByText('75.0')).toBeInTheDocument();
   });
 
   test('shows campaign selector with options', () => {
