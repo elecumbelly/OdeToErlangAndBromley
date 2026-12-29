@@ -13,7 +13,7 @@ We welcome contributions! Here is how to get started.
 
 1.  **Branch:** Create a feature branch (`feature/my-feature` or `fix/my-bug`).
 2.  **Code:** Write clean, typed code.
-3.  **Verify:** Run `pnpm build` and `pnpm test` **before** committing.
+3.  **Verify:** Run `pnpm run check` in `odetoerlang/` **before** pushing.
 4.  **Commit:** Use conventional commits (e.g., `feat: add erlang b model`).
 5.  **PR:** Open a Pull Request against `main`.
 
@@ -34,11 +34,14 @@ We welcome contributions! Here is how to get started.
 -   **Schema:** Modify `src/lib/database/schema.sql` and bump `CURRENT_SCHEMA_VERSION` in `initDatabase.ts`.
 -   **Access:** Use the per-domain modules under `src/lib/database/dataAccess/` (re-exported via `dataAccess.ts`). **Do not** write raw SQL in UI components. Shared helpers (`execToArray`, `getScalar`, `buildUpdateClause`) live in `dataAccess/_shared.ts`.
 
-## 🧪 CI/CD
-Every PR runs:
+## 🧪 Checks
+`pnpm run check` runs on your own machine:
 -   Linting (`eslint`)
 -   Type Checking (`tsc`)
--   Unit Tests (`vitest`)
 -   Build (`vite build`)
+-   Unit Tests (`vitest`)
+-   End-to-end Tests (`playwright`)
+
+GitHub runs no checks. It only publishes the site when `main` changes (`.github/workflows/deploy.yml`).
 
 **Rule:** Never merge a broken build.
